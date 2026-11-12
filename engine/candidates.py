@@ -177,6 +177,18 @@ CANDIDATES = {
 }
 
 
+def estimate_seconds(model_name, n_vars):
+    """
+    Rough wall-clock time of ONE fit+score run, for progress estimates in
+    the front ends. A time-budgeted search (PySR) takes its budget per state
+    variable plus ~10 s start-up; a SINDy run takes about a second.
+    """
+    cfg = CANDIDATES[model_name].config
+    if "timeout_per_equation" in cfg:
+        return cfg["timeout_per_equation"] * n_vars + 10
+    return 1
+
+
 def pysr_available():
     """True if the optional pysr package is installed (does not start Julia)."""
     import importlib.util

@@ -70,28 +70,45 @@ def options():
     }
 
 
-@app.post("/api/comparisons", status_code=202)
-def start_comparison(req: ComparisonRequest):
-    """Start a comparison job; poll GET /api/comparisons/{batch_id} for results."""
+def _plan(req: ComparisonRequest):
+    """Validate a request and work out what the engine will run."""
     if req.system not in DEMO_SYSTEMS:
         raise HTTPException(422, f"Unknown system {req.system!r}")
     unknown = [m for m in req.models if m not in CANDIDATES]
     if unknown:
         raise HTTPException(422, f"Unknown model(s): {', '.join(unknown)}")
-
     seeds = list(range(req.seeds))
+    # grid_settings is what make_grid uses, so the counts match the real run
+    # (e.g. noise-free data is identical across seeds and runs once).
     n_datasets = len(grid_settings([req.system], [req.noise], [req.dt], [req.n_samples], seeds))
-    total = n_datasets * len(req.models)
-    eta = estimate_seconds(req.system, req.models, n_datasets)
+    return {
+        "n_datasets": n_datasets,
+        "total_runs": n_datasets * len(req.models),
+        "eta_seconds": estimate_seconds(req.system, req.models, n_datasets),
+        "seeds": seeds,
+    }
+
+
+@app.post("/api/comparisons/plan")
+def plan_comparison(req: ComparisonRequest):
+    """What a request would run (datasets, runs, rough duration), without running it."""
+    p = _plan(req)
+    return {k: p[k] for k in ("n_datasets", "total_runs", "eta_seconds")}
+
+
+@app.post("/api/comparisons", status_code=202)
+def start_comparison(req: ComparisonRequest):
+    """Start a comparison job; poll GET /api/comparisons/{batch_id} for results."""
+    p = _plan(req)
     args = ["--systems", req.system, "--models", *req.models, "--noise", str(req.noise),
             "--dt", str(req.dt), "--length", str(req.n_samples),
-            "--seeds", *map(str, seeds)]
+            "--seeds", *map(str, p["seeds"])]
     try:
-        job = jobs.start(args, total, eta, req.model_dump())
+        job = jobs.start(args, p["total_runs"], p["eta_seconds"], req.model_dump())
     except RuntimeError:
         raise HTTPException(409, "A comparison is already running. Wait for it or cancel it.")
-    return {"batch_id": job.batch_id, "total_runs": total, "eta_seconds": eta,
-            "n_datasets": n_datasets}
+    return {"batch_id": job.batch_id, "total_runs": p["total_runs"],
+            "eta_seconds": p["eta_seconds"], "n_datasets": p["n_datasets"]}
 
 
 @app.get("/api/comparisons/{batch_id}")
@@ -102,8 +119,9 @@ def get_comparison(batch_id: str):
     if job is None and runs.empty:
         raise HTTPException(404, f"No comparison with batch id {batch_id!r}")
 
-    if job is None:  # e.g. the API restarted; results are still in the store
-        state, total, elapsed, log, request = "done", len(runs), None, None, None
+    if job is None:  # started elsewhere (CLI, Streamlit) or before an API restart
+        state, total, elapsed, log = "done", len(runs), None, None
+        request = serialize.request_from_runs(runs)
     else:
         code = job.returncode
         state = ("running" if code is None else "cancelled" if job.cancelled

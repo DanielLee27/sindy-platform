@@ -20,7 +20,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from engine.candidates import CANDIDATES
+from engine.candidates import estimate_seconds as model_seconds
 from engine.store import DEFAULT_PATH
 from pipeline.systems import DEMO_SYSTEMS
 
@@ -35,14 +35,9 @@ def store_path():
 
 
 def estimate_seconds(system, models, n_datasets):
-    """Rough duration: PySR searches timeout_per_equation s per state
-    variable (+ Julia start-up); a SINDy run takes about a second.
-    Same rule as views/comparison.py."""
+    """Rough duration of a job (rule in engine.candidates.estimate_seconds)."""
     n_vars = len(DEMO_SYSTEMS[system].var_names)
-    per_dataset = sum(CANDIDATES[m].config["timeout_per_equation"] * n_vars + 10
-                      if "timeout_per_equation" in CANDIDATES[m].config else 1
-                      for m in models)
-    return per_dataset * n_datasets
+    return n_datasets * sum(model_seconds(m, n_vars) for m in models)
 
 
 @dataclass
