@@ -1,0 +1,44 @@
+/** Display formatting only: no scores are computed in the frontend. */
+import type { MetricKey } from './api'
+
+/** Metrics that can be charted (stability and interpretability are categories). */
+export const CHART_METRICS: MetricKey[] = [
+  'reconstruction_error', 'forecast_nrmse', 'valid_time', 'n_terms', 'fit_seconds', 'term_f1',
+]
+
+export function fmtNum(v: number | string | null | undefined, digits = 3): string {
+  if (v === null || v === undefined) return '–'
+  if (typeof v === 'string') return v
+  if (!Number.isFinite(v)) return '–'
+  if (v === 0) return '0'
+  const a = Math.abs(v)
+  if (a >= 1e4 || a < 1e-3) return v.toExponential(digits - 1)
+  return Number(v.toPrecision(digits)).toString()
+}
+
+export function fmtSeconds(s: number): string {
+  if (s < 90) return `${Math.round(s)} s`
+  const m = Math.floor(s / 60)
+  const r = Math.round(s % 60)
+  return r ? `${m} min ${r} s` : `${m} min`
+}
+
+export function fmtPct(v: number): string {
+  return `${+(v * 100).toFixed(2)}%`
+}
+
+/** Fixed colour per model, by position in the engine's registry. Hex (not
+ *  CSS variables) because SVG chart attributes need literal colours; keep in
+ *  sync with --model-N in index.css. */
+const MODEL_COLORS = ['#3987e5', '#e0a83a', '#22b07d', '#d95926', '#d55181', '#8f7cf0']
+export function modelColor(index: number): string {
+  return MODEL_COLORS[((index % 6) + 6) % 6]
+}
+
+/** "k/n" stable -> tone for a pill */
+export function stabilityTone(s: string | number | null): 'good' | 'warn' | 'bad' | '' {
+  if (typeof s !== 'string') return ''
+  const [k, n] = s.split('/').map(Number)
+  if (!n) return ''
+  return k === n ? 'good' : k === 0 ? 'bad' : 'warn'
+}
