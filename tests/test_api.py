@@ -11,8 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app, jobs
+from engine.benchmarks import make_dataset
 from engine.candidates import CANDIDATES
-from engine.harness import TABLE_METRICS
+from engine.harness import TABLE_METRICS, compare
+from engine.store import RunStore
 from pipeline.systems import DEMO_SYSTEMS
 
 client = TestClient(app)
@@ -86,6 +88,46 @@ def test_comparison_end_to_end():
     assert poly["metrics"]["stability"] == "2/2"
     assert poly["metrics"]["term_f1"] == 1.0  # Van der Pol is polynomial
     assert body["summary"]["best"]["reconstruction_error"] == ["SINDy-poly"]
+
+
+def test_plan_matches_the_engine_grid():
+    base = {"system": "Lorenz", "models": ["SINDy-poly", "SINDy-trig"], "seeds": 3}
+    noisy = client.post("/api/comparisons/plan", json={**base, "noise": 0.01}).json()
+    assert noisy["n_datasets"] == 3 and noisy["total_runs"] == 6
+    # noise-free data is identical across seeds, so the engine runs it once
+    clean = client.post("/api/comparisons/plan", json={**base, "noise": 0.0}).json()
+    assert clean["n_datasets"] == 1 and clean["total_runs"] == 2
+    assert client.post("/api/comparisons/plan", json={**base, "system": "Nope"}).status_code == 422
+
+
+def _log_batch(path, settings, models=("SINDy-poly",)):
+    """Log a batch the way the CLI does (not through the API)."""
+    store = RunStore(path)
+    datasets = [make_dataset(s, noise=nz, n_samples=1000, seed=sd) for s, nz, sd in settings]
+    compare({m: CANDIDATES[m] for m in models}, datasets, store=store, verbose=False)
+    return store.batch_id
+
+
+def test_batch_from_elsewhere_rebuilds_its_request(tmp_path, monkeypatch):
+    path = tmp_path / "runs.sqlite"
+    monkeypatch.setenv("SINDY_RUNS_DB", str(path))
+    batch = _log_batch(path, [("Van der Pol", 0.01, 0), ("Van der Pol", 0.01, 1)],
+                       models=("SINDy-poly", "SINDy-trig"))
+    body = client.get(f"/api/comparisons/{batch}").json()
+    assert body["state"] == "done"
+    assert body["request"] == {"system": "Van der Pol", "models": ["SINDy-poly", "SINDy-trig"],
+                               "noise": 0.01, "seeds": 2, "dt": 0.01, "n_samples": 1000}
+    assert body["summary"]["n_settings"] == 1 and len(body["summary"]["models"]) == 2
+
+
+def test_multi_setting_batch_has_no_single_summary(tmp_path, monkeypatch):
+    path = tmp_path / "runs.sqlite"
+    monkeypatch.setenv("SINDY_RUNS_DB", str(path))
+    batch = _log_batch(path, [("Van der Pol", 0.0, 0), ("Van der Pol", 0.05, 0)])
+    body = client.get(f"/api/comparisons/{batch}").json()
+    assert body["request"] is None
+    assert body["summary"] == {"models": [], "best": {}, "n_settings": 2}
+    assert len(body["runs"]) == 2
 
 
 def test_one_job_at_a_time_and_cancel():

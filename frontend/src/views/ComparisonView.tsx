@@ -22,18 +22,33 @@ const recall = () => { try { return localStorage.getItem(LAST_BATCH_KEY) } catch
  * the real engine (via the API), and compare the scores. All numbers shown
  * come from the backend; this component only manages UI state.
  */
-export default function ComparisonView({ options }: { options: Options }) {
+export default function ComparisonView({ options, openBatch }: {
+  options: Options
+  /** batch to show on arrival (e.g. "Open in Compare" from the run history) */
+  openBatch?: string | null
+}) {
   const [system, setSystem] = useState(options.systems[0]?.name ?? '')
   const [noise, setNoise] = useState(options.noise_choices.includes(0.01) ? 0.01 : options.noise_choices[0])
   const [seeds, setSeeds] = useState(1)
   const [models, setModels] = useState(options.models.filter((m) => m.default_selected).map((m) => m.name))
   const [metric, setMetric] = useState<MetricKey>('reconstruction_error')
+  const [plan, setPlan] = useState<{ total_runs: number; eta_seconds: number } | null>(null)
 
-  const [batchId, setBatchId] = useState<string | null>(recall)
+  const [batchId, setBatchId] = useState<string | null>(() => openBatch ?? recall())
   const [job, setJob] = useState<Comparison | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const running = job?.state === 'running'
+
+  // Ask the backend what the current settings would run (count + duration).
+  useEffect(() => {
+    if (!models.length) return
+    let stop = false
+    api.planComparison({ system, models, noise, seeds })
+      .then((p) => { if (!stop) setPlan(p) })
+      .catch(() => { if (!stop) setPlan(null) })
+    return () => { stop = true }
+  }, [system, models, noise, seeds])
 
   // Poll the job while it runs; fetch once otherwise (e.g. after a reload).
   useEffect(() => {
@@ -48,7 +63,11 @@ export default function ComparisonView({ options }: { options: Options }) {
         setJob(j)
         // Show the batch's own settings in the form (matters after a reload).
         const r = j.request
-        if (first && r) { setSystem(r.system); setNoise(r.noise); setSeeds(r.seeds); setModels(r.models) }
+        if (first && r) {
+          const known = new Set(options.models.map((m) => m.name))
+          setSystem(r.system); setNoise(r.noise); setSeeds(r.seeds)
+          setModels(r.models.filter((m) => known.has(m)))  // a model may have been removed since
+        }
         first = false
         if (j.state === 'running') timer = window.setTimeout(tick, POLL_MS)
       } catch (e) {
@@ -60,7 +79,7 @@ export default function ComparisonView({ options }: { options: Options }) {
     }
     tick()
     return () => { stop = true; window.clearTimeout(timer) }
-  }, [batchId])
+  }, [batchId, options.models])
 
   const run = useCallback(async () => {
     setError(null)
@@ -100,6 +119,7 @@ export default function ComparisonView({ options }: { options: Options }) {
 
       <RunBar system={system} models={options.models} noiseChoices={options.noise_choices}
         noise={noise} seeds={seeds} selectedModels={models} running={running}
+        plan={models.length ? plan : null}
         onNoise={setNoise} onSeeds={setSeeds} onToggleModel={toggleModel} onRun={run} />
 
       {!options.pysr_installed && (
@@ -112,6 +132,13 @@ export default function ComparisonView({ options }: { options: Options }) {
         <section className="card empty">
           Pick a system, a noise level and the models to compare, then press <b>Run comparison</b>.
           <br /><span className="faint">SINDy runs take about a second each; PySR runs take minutes.</span>
+        </section>
+      )}
+
+      {summary && summary.n_settings > 1 && (
+        <section className="card empty">
+          This batch covers {summary.n_settings} dataset settings, so it has no single per-model
+          summary. Browse it under <a href="#/history">Run history</a>.
         </section>
       )}
 

@@ -18,6 +18,7 @@ import streamlit as st
 
 from engine.benchmarks import grid_settings
 from engine.candidates import CANDIDATES
+from engine.candidates import estimate_seconds as model_seconds
 from engine.store import RunStore
 from pipeline.systems import DEMO_SYSTEMS
 from views import common
@@ -28,14 +29,9 @@ NOISE_CHOICES = [0.0, 0.005, 0.01, 0.02, 0.05, 0.1]
 
 
 def estimate_seconds(settings, models):
-    """Rough duration: PySR searches 60 s per state variable, SINDy ~1 s per run."""
-    total = 0.0
-    for sys_name, *_ in settings:
-        n_vars = len(DEMO_SYSTEMS[sys_name].var_names)
-        for m in models:
-            cfg = CANDIDATES[m].config
-            total += cfg["timeout_per_equation"] * n_vars + 10 if "timeout_per_equation" in cfg else 1
-    return total
+    """Rough duration of a grid (rule in engine.candidates.estimate_seconds)."""
+    return float(sum(model_seconds(m, len(DEMO_SYSTEMS[sys_name].var_names))
+                     for sys_name, *_ in settings for m in models))
 
 
 def start_job(args, total):

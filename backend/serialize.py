@@ -59,9 +59,13 @@ def summary_json(runs):
     best value (only when at least two models have a value).
     """
     if runs.empty:
-        return {"models": [], "best": {}}
+        return {"models": [], "best": {}, "n_settings": 0}
     table = comparison_table(runs)
-    # The view runs one dataset setting per batch, so there is one row.
+    # A per-model summary only makes sense for ONE dataset setting. Batches
+    # from the CLI or Streamlit can span several; those are browsed in the
+    # run history instead of being collapsed into one misleading row.
+    if len(table) != 1:
+        return {"models": [], "best": {}, "n_settings": len(table)}
     row = table.iloc[0]
     n_runs = runs.groupby("model_name").size()
 
@@ -82,4 +86,21 @@ def summary_json(runs):
             continue
         target = min(vals.values()) if direction == "lower" else max(vals.values())
         best[k] = [m for m, v in vals.items() if v == target]
-    return {"models": models, "best": best}
+    return {"models": models, "best": best, "n_settings": 1}
+
+
+def request_from_runs(runs):
+    """Rebuild the comparison settings of a stored batch (for batches the
+    API did not start itself). None if the batch spans several settings."""
+    df = with_settings(runs)
+    if df.empty or df[["system", "noise", "dt", "n_samples"]].drop_duplicates().shape[0] != 1:
+        return None
+    r = df.iloc[0]
+    return clean({
+        "system": r["system"],
+        "models": model_order(df["model_name"].unique()),
+        "noise": float(r["noise"]),
+        "seeds": int(df["seed"].nunique()),
+        "dt": float(r["dt"]),
+        "n_samples": int(r["n_samples"]),
+    })

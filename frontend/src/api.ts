@@ -100,7 +100,8 @@ export interface Comparison {
   git_commit: string | null
   log_tail: string | null
   runs: Run[]
-  summary: { models: ModelSummary[]; best: Partial<Record<MetricKey, string[]>> }
+  /** n_settings > 1: the batch spans several datasets, so no per-model summary */
+  summary: { models: ModelSummary[]; best: Partial<Record<MetricKey, string[]>>; n_settings: number }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -122,6 +123,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<{ ok: boolean; git_commit: string | null }>('/health'),
   options: () => request<Options>('/options'),
+  planComparison: (body: ComparisonRequest) =>
+    request<Omit<StartResponse, 'batch_id'>>('/comparisons/plan', { method: 'POST', body: JSON.stringify(body) }),
   startComparison: (body: ComparisonRequest) =>
     request<StartResponse>('/comparisons', { method: 'POST', body: JSON.stringify(body) }),
   getComparison: (batchId: string) => request<Comparison>(`/comparisons/${batchId}`),

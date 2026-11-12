@@ -12,20 +12,14 @@ export default function RunBar(props: {
   seeds: number
   selectedModels: string[]
   running: boolean
+  /** from POST /api/comparisons/plan; null while loading or with no models */
+  plan: { total_runs: number; eta_seconds: number } | null
   onNoise: (v: number) => void
   onSeeds: (v: number) => void
   onToggleModel: (name: string) => void
   onRun: () => void
 }) {
-  const { system, models, noise, seeds, selectedModels, running } = props
-  // Pre-run estimate for the button label only. Noise-free data is identical
-  // across seeds, so the engine runs it once (engine.benchmarks.grid_settings).
-  // The authoritative run count comes back from POST /api/comparisons.
-  const datasets = noise > 0 ? seeds : 1
-  const eta = models
-    .filter((m) => selectedModels.includes(m.name))
-    .reduce((t, m) => t + (m.est_seconds[system] ?? 1) * datasets, 0)
-  const runs = datasets * selectedModels.length
+  const { system, models, noise, seeds, selectedModels, running, plan } = props
 
   return (
     <div className="card runbar">
@@ -74,7 +68,9 @@ export default function RunBar(props: {
 
       <div className="runbar-go">
         <span className="faint runbar-eta">
-          {runs} run{runs === 1 ? '' : 's'} · ~{fmtSeconds(eta)}
+          {plan
+            ? <>{plan.total_runs} run{plan.total_runs === 1 ? '' : 's'} · ~{fmtSeconds(plan.eta_seconds)}</>
+            : selectedModels.length ? '…' : 'Select a model'}
         </span>
         <button className="btn btn-primary" disabled={running || selectedModels.length === 0}
           onClick={props.onRun}>
