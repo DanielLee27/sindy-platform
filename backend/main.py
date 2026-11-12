@@ -6,20 +6,129 @@ Run from the project root (so `engine` and `pipeline` are importable):
 
 This layer only adapts the engine to HTTP + JSON. It contains no science:
 systems come from pipeline.systems, models from engine.candidates, runs are
-executed by the existing CLI (engine.run_benchmark) and read back from the
-RunStore. Interactive API docs: http://localhost:8000/docs
+executed by the existing CLI (engine.run_benchmark, see jobs.py) and read
+back from the RunStore. Interactive API docs: http://localhost:8000/docs
 
 The React dev server proxies /api to this app (see frontend/vite.config.ts),
 so the browser sees one origin and no CORS setup is needed.
 """
-from fastapi import FastAPI
+import time
+from contextlib import asynccontextmanager
 
-from engine.store import _git_commit
+from fastapi import FastAPI, HTTPException
 
-app = FastAPI(title="SINDy Platform API", version="0.1.0")
+from backend import serialize
+from backend.jobs import JobManager, estimate_seconds, store_path
+from backend.schemas import NOISE_CHOICES, ComparisonRequest, metric_meta
+from engine.benchmarks import grid_settings
+from engine.candidates import CANDIDATES, pysr_available
+from engine.store import RunStore, _git_commit
+from pipeline.systems import DEMO_SYSTEMS
+
+jobs = JobManager()
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    yield
+    jobs.shutdown()  # don't leave orphaned engine processes behind
+
+
+app = FastAPI(title="SINDy Platform API", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/api/health")
 def health():
     """Liveness check; also reports which code version is serving."""
     return {"ok": True, "git_commit": _git_commit()}
+
+
+@app.get("/api/options")
+def options():
+    """Everything the comparison form needs, straight from the registries."""
+    systems = [{
+        "name": name,
+        "description": s.description,
+        "var_names": list(s.var_names),
+        "params": s.params,
+        "true_equations": s.true_equations(),
+    } for name, s in DEMO_SYSTEMS.items()]
+    models = [{
+        "name": name,
+        "family": c.family,
+        "config": serialize.clean(c.config),
+        "default_selected": c.family != "PySR",
+        # seconds for one dataset of each system (PySR: minutes; SINDy: ~1 s)
+        "est_seconds": {s: estimate_seconds(s, [name], 1) for s in DEMO_SYSTEMS},
+    } for name, c in CANDIDATES.items()]
+    return {
+        "systems": systems,
+        "models": models,
+        "noise_choices": NOISE_CHOICES,
+        "metrics": metric_meta(),
+        "pysr_installed": pysr_available(),
+    }
+
+
+@app.post("/api/comparisons", status_code=202)
+def start_comparison(req: ComparisonRequest):
+    """Start a comparison job; poll GET /api/comparisons/{batch_id} for results."""
+    if req.system not in DEMO_SYSTEMS:
+        raise HTTPException(422, f"Unknown system {req.system!r}")
+    unknown = [m for m in req.models if m not in CANDIDATES]
+    if unknown:
+        raise HTTPException(422, f"Unknown model(s): {', '.join(unknown)}")
+
+    seeds = list(range(req.seeds))
+    n_datasets = len(grid_settings([req.system], [req.noise], [req.dt], [req.n_samples], seeds))
+    total = n_datasets * len(req.models)
+    eta = estimate_seconds(req.system, req.models, n_datasets)
+    args = ["--systems", req.system, "--models", *req.models, "--noise", str(req.noise),
+            "--dt", str(req.dt), "--length", str(req.n_samples),
+            "--seeds", *map(str, seeds)]
+    try:
+        job = jobs.start(args, total, eta, req.model_dump())
+    except RuntimeError:
+        raise HTTPException(409, "A comparison is already running. Wait for it or cancel it.")
+    return {"batch_id": job.batch_id, "total_runs": total, "eta_seconds": eta,
+            "n_datasets": n_datasets}
+
+
+@app.get("/api/comparisons/{batch_id}")
+def get_comparison(batch_id: str):
+    """Progress plus every finished run so far, and the per-model summary."""
+    runs = RunStore(store_path()).load_runs(where="batch_id = ?", params=(batch_id,))
+    job = jobs.get(batch_id)
+    if job is None and runs.empty:
+        raise HTTPException(404, f"No comparison with batch id {batch_id!r}")
+
+    if job is None:  # e.g. the API restarted; results are still in the store
+        state, total, elapsed, log, request = "done", len(runs), None, None, None
+    else:
+        code = job.returncode
+        state = ("running" if code is None else "cancelled" if job.cancelled
+                 else "done" if code == 0 else "failed")
+        total, elapsed, request = job.total, time.time() - job.started, job.request
+        log = job.log_tail() if state == "failed" else None
+
+    return {
+        "batch_id": batch_id,
+        "state": state,
+        "done": len(runs),
+        "total": total,
+        "elapsed_seconds": elapsed,
+        "eta_seconds": job.eta_seconds if job else None,
+        "request": request,
+        "git_commit": None if runs.empty else runs["git_commit"].iloc[0],
+        "log_tail": log,
+        "runs": serialize.runs_json(runs),
+        "summary": serialize.summary_json(runs),
+    }
+
+
+@app.delete("/api/comparisons/{batch_id}")
+def cancel_comparison(batch_id: str):
+    job = jobs.cancel(batch_id)
+    if job is None:
+        raise HTTPException(404, f"No running comparison with batch id {batch_id!r}")
+    return {"batch_id": batch_id, "cancelled": job.cancelled}
