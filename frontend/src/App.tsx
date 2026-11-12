@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api, type Options } from './api'
 import TopNav from './components/TopNav'
+import { useRoute } from './route'
 import ComparisonView from './views/ComparisonView'
+import HistoryView from './views/HistoryView'
+
+const TITLES = { compare: 'Model comparison', history: 'Run history' }
 
 export default function App() {
+  const route = useRoute()
   const [options, setOptions] = useState<Options | null>(null)
   const [apiOk, setApiOk] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -14,15 +19,21 @@ export default function App() {
       .catch((e: Error) => { setApiOk(false); setError(e.message) })
   }, [])
 
+  useEffect(() => { document.title = `${TITLES[route.view]} · SINDy Platform` }, [route.view])
+
   return (
     <div className="app">
-      <TopNav apiOk={apiOk} />
+      <TopNav apiOk={apiOk} route={route} />
       <main className="page">
         <div className="page-head">
           <span className="breadcrumb">Engine</span>
-          <h1>Model comparison</h1>
+          <h1>{TITLES[route.view]}</h1>
         </div>
-        {options && <ComparisonView options={options} />}
+        {options && route.view === 'compare' && (
+          // key: opening another batch from History remounts with fresh state
+          <ComparisonView key={route.param ?? 'new'} options={options} openBatch={route.param} />
+        )}
+        {options && route.view === 'history' && <HistoryView options={options} />}
         {!options && !error && <div className="card empty">Loading systems and models…</div>}
         {error && (
           <div className="error-box">

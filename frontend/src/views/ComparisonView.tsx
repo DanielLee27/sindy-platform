@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api, type Comparison, type MetricKey, type Options } from '../api'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { api, ApiError, type Comparison, type MetricKey, type Options } from '../api'
 import ComparisonTable from '../components/ComparisonTable'
 import EquationsPanel from '../components/EquationsPanel'
-import MetricChart from '../components/MetricChart'
 import ModelCards from '../components/ModelCards'
 import ProgressStrip from '../components/ProgressStrip'
 import RunBar from '../components/RunBar'
 import SystemTiles from '../components/SystemTiles'
 import { CHART_METRICS, modelColor } from '../format'
+
+// Recharts is large; load it only once there is a chart to draw.
+const MetricChart = lazy(() => import('../components/MetricChart'))
 
 const POLL_MS = 1500
 const LAST_BATCH_KEY = 'sindy.lastBatch'
@@ -15,6 +17,7 @@ const LAST_BATCH_KEY = 'sindy.lastBatch'
 // localStorage is a per-browser convenience (re-show the last result after a
 // reload); it can be unavailable, so every access is guarded.
 const remember = (id: string) => { try { localStorage.setItem(LAST_BATCH_KEY, id) } catch { /* ignore */ } }
+const forget = () => { try { localStorage.removeItem(LAST_BATCH_KEY) } catch { /* ignore */ } }
 const recall = () => { try { return localStorage.getItem(LAST_BATCH_KEY) } catch { return null } }
 
 /**
@@ -73,7 +76,7 @@ export default function ComparisonView({ options, openBatch }: {
       } catch (e) {
         if (stop) return
         // A remembered batch that no longer exists is not an error worth showing.
-        if (String(e).includes('404')) { setBatchId(null); setJob(null) }
+        if (e instanceof ApiError && e.status === 404) { forget(); setBatchId(null); setJob(null) }
         else setError(`Lost contact with the engine: ${(e as Error).message}`)
       }
     }
@@ -86,6 +89,9 @@ export default function ComparisonView({ options, openBatch }: {
     try {
       const res = await api.startComparison({ system, models, noise, seeds })
       remember(res.batch_id)
+      // Shareable/reloadable URL for this batch, without remounting the view
+      // (replaceState does not fire hashchange).
+      window.history.replaceState(null, '', `#/compare/${res.batch_id}`)
       setJob(null)
       setBatchId(res.batch_id)
     } catch (e) {
@@ -171,8 +177,10 @@ export default function ComparisonView({ options, openBatch }: {
                   </div>
                 </div>
                 <p className="faint metric-desc">{metricMeta.description}</p>
-                <MetricChart models={summary.models} metric={metric} meta={metricMeta}
-                  colorOf={colorOf} best={summary.best[metric] ?? []} />
+                <Suspense fallback={<div className="empty">Loading chart…</div>}>
+                  <MetricChart models={summary.models} metric={metric} meta={metricMeta}
+                    colorOf={colorOf} best={summary.best[metric] ?? []} />
+                </Suspense>
               </section>
 
               <section className="card">

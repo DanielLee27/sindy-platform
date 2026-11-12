@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 
 from backend import serialize
 from backend.jobs import store_path
+from backend.schemas import trend_metric_meta
 from engine.harness import TABLE_METRICS, with_settings
 from engine.store import RunStore
 
@@ -91,7 +92,8 @@ def overview():
     df = _load()
     if df.empty:
         return {"totals": {"runs": 0, "batches": 0, "systems": 0, "models": 0, "failed": 0},
-                "batches": [], "facets": {"systems": [], "models": [], "noises": []}}
+                "batches": [], "facets": {"systems": [], "models": [], "noises": []},
+                "trend_metrics": trend_metric_meta(TREND_METRICS)}
     return {
         "totals": {
             "runs": len(df),
@@ -106,7 +108,7 @@ def overview():
             "models": serialize.model_order(df["model_name"].unique()),
             "noises": sorted(float(v) for v in df["noise"].unique()),
         },
-        "trend_metrics": TREND_METRICS,
+        "trend_metrics": trend_metric_meta(TREND_METRICS),
     }
 
 

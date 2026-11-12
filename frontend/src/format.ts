@@ -42,3 +42,11 @@ export function stabilityTone(s: string | number | null): 'good' | 'warn' | 'bad
   if (!n) return ''
   return k === n ? 'good' : k === 0 ? 'bad' : 'warn'
 }
+
+/** ISO timestamp (UTC from the store) -> local "12 Nov 2026, 05:45" */
+export function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return '–'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
