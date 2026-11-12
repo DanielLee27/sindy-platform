@@ -45,3 +45,27 @@ def metric_meta():
     return [{"key": k, "label": _METRIC_TEXT[k][0], "direction": d, "log": _METRIC_TEXT[k][1],
              "description": _METRIC_TEXT[k][2]}
             for k, d in TABLE_METRICS.items()]
+
+
+# Extra axes plotted in the run history (not columns of the comparison table)
+_EXTRA_TEXT = {
+    "coef_error": ("Coefficient error", "lower", True,
+                   "Relative error of the coefficients over the union of true and recovered "
+                   "terms. Blank for models without named terms."),
+    "stable": ("Fraction stable", "higher", False,
+               "Share of runs whose model stayed bounded over a long simulation."),
+}
+
+
+def trend_metric_meta(keys):
+    """Metadata for the metrics the history trend chart can plot, in order."""
+    table = {m["key"]: m for m in metric_meta()}
+    out = []
+    for k in keys:
+        if k in table:
+            out.append(table[k])
+        else:
+            label, direction, log, desc = _EXTRA_TEXT[k]
+            out.append({"key": k, "label": label, "direction": direction, "log": log,
+                        "description": desc})
+    return out

@@ -104,6 +104,15 @@ export interface Comparison {
   summary: { models: ModelSummary[]; best: Partial<Record<MetricKey, string[]>>; n_settings: number }
 }
 
+/** An HTTP error from the API, with its status code (e.g. 404, 409, 422). */
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
@@ -115,7 +124,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await res.json()
       if (body?.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
     } catch { /* not JSON */ }
-    throw new Error(detail)
+    throw new ApiError(res.status, detail)
   }
   return res.json() as Promise<T>
 }
@@ -130,4 +139,116 @@ export const api = {
   getComparison: (batchId: string) => request<Comparison>(`/comparisons/${batchId}`),
   cancelComparison: (batchId: string) =>
     request<{ cancelled: boolean }>(`/comparisons/${batchId}`, { method: 'DELETE' }),
+}
+
+// ------------------------------------------------------------ run history ---
+
+export interface HistoryFilters {
+  batch_id?: string | null
+  system?: string[]
+  model?: string[]
+  status?: 'ok' | 'failed' | null
+}
+
+export interface BatchSummary {
+  batch_id: string
+  started: string
+  git_commit: string | null
+  n_runs: number
+  n_failed: number
+  n_stable: number
+  systems: string[]
+  models: string[]
+  noises: number[]
+  /** 1 = one dataset setting, so the batch can be opened in the Compare view */
+  n_settings: number
+}
+
+export interface HistoryOverview {
+  totals: { runs: number; batches: number; systems: number; models: number; failed: number }
+  batches: BatchSummary[]
+  facets: { systems: string[]; models: string[]; noises: number[] }
+  trend_metrics: TrendMetric[]
+}
+
+export interface TrendMetric {
+  key: string
+  label: string
+  direction: Direction
+  log: boolean
+  description: string
+}
+
+export interface RunRow {
+  run_id: string
+  created_at: string
+  batch_id: string
+  git_commit: string | null
+  system: string
+  noise: number
+  seed: number
+  dt: number
+  n_samples: number
+  model_name: string
+  family: string
+  status: 'ok' | 'failed'
+  stability: 'stable' | 'diverged' | 'failed'
+  reconstruction_error: number | null
+  forecast_nrmse: number | null
+  valid_time: number | null
+  n_terms: number | null
+  fit_seconds: number | null
+  interpretability: string | null
+  term_f1: number | null
+  coef_error: number | null
+  error: string | null
+}
+
+export interface RunDetail {
+  run: RunRow & {
+    valid_time_frac: number | null
+    stability_frac: number | null
+    term_precision: number | null
+    term_recall: number | null
+  }
+  equations: string[] | null
+  spec: Record<string, unknown>
+  features: Record<string, unknown>
+  config: Record<string, unknown>
+  extra: Record<string, unknown>
+}
+
+export interface TrendPanel {
+  system: string
+  models: string[]
+  /** {noise, [model]: value, [model + "__n"]: runs pooled} */
+  rows: Array<Record<string, number>>
+}
+
+export interface Trend {
+  metric: string
+  aggregate?: 'median' | 'mean'
+  panels: TrendPanel[]
+  mixed_sampling: boolean
+}
+
+/** ?system=a&system=b&batch_id=x ... (empty values left out) */
+export function query(params: Record<string, unknown>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v === null || v === undefined || v === '') continue
+    if (Array.isArray(v)) v.forEach((x) => q.append(k, String(x)))
+    else q.append(k, String(v))
+  }
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+export const historyApi = {
+  overview: () => request<HistoryOverview>('/history/overview'),
+  runs: (f: HistoryFilters, sort: string, order: 'asc' | 'desc', limit: number, offset: number) =>
+    request<{ total: number; runs: RunRow[] }>(`/runs${query({ ...f, sort, order, limit, offset })}`),
+  run: (runId: string) => request<RunDetail>(`/runs/${runId}`),
+  trend: (metric: string, f: HistoryFilters) => request<Trend>(`/history/trend${query({ metric, ...f })}`),
+  csvUrl: (f: HistoryFilters) => `/api/runs.csv${query({ ...f })}`,
 }

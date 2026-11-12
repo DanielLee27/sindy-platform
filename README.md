@@ -43,9 +43,17 @@ npm run dev
 ```
 
 Then open http://localhost:5173. The dev server forwards `/api` to port
-8000. Only the **Model comparison** view exists so far. Its runs go through
-the same CLI and the same `results/runs.sqlite`, so they also appear in the
-Streamlit Run history page.
+8000. Two views so far:
+
+- **Compare** (`#/compare`): pick a system, noise level, seeds and models,
+  run them through the engine, and compare every score axis. Each batch has
+  its own URL (`#/compare/<batch_id>`).
+- **History** (`#/history`): every run in `results/runs.sqlite` (from this
+  app, Streamlit and the CLI alike): totals, filters, score-vs-noise charts,
+  batches, a sortable runs table with per-run details, and CSV export.
+
+Runs go through the same CLI and the same `results/runs.sqlite`, so the
+Streamlit pages see them too.
 
 ## Run benchmarks from the command line
 
