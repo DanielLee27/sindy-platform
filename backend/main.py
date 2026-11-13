@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
-from backend import history, serialize
+from backend import explorer, history, serialize
 from backend.jobs import JobManager, estimate_seconds, store_path
 from backend.schemas import NOISE_CHOICES, ComparisonRequest, metric_meta
 from engine.benchmarks import grid_settings
@@ -36,6 +36,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="SINDy Platform API", version="0.1.0", lifespan=lifespan)
 app.include_router(history.router)  # /api/history/*, /api/runs*
+app.include_router(explorer.router)  # /api/explorer/*
 
 
 @app.get("/api/health")
