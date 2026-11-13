@@ -35,9 +35,15 @@ def store_path():
 
 
 def estimate_seconds(system, models, n_datasets):
-    """Rough duration of a job (rule in engine.candidates.estimate_seconds)."""
+    """Rough duration of fitting `models` to n datasets of one system
+    (rule in engine.candidates.estimate_seconds)."""
     n_vars = len(DEMO_SYSTEMS[system].var_names)
     return n_datasets * sum(model_seconds(m, n_vars) for m in models)
+
+
+def estimate_grid_seconds(settings, models):
+    """Rough duration of a whole grid (grid_settings tuples, system first)."""
+    return float(sum(estimate_seconds(setting[0], models, 1) for setting in settings))
 
 
 @dataclass

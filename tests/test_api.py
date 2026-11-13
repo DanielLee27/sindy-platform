@@ -58,6 +58,9 @@ def test_options_come_from_the_registries():
     {"system": "Lorenz", "models": []},
     {"system": "Lorenz", "models": ["SINDy-poly"], "noise": -1},
     {"system": "Lorenz", "models": ["SINDy-poly"], "seeds": 0},
+    {"systems": [], "models": ["SINDy-poly"]},
+    {"systems": ["Lorenz"], "models": ["SINDy-poly"], "noises": []},
+    {"systems": ["Lorenz"], "models": ["SINDy-poly"], "dts": [0.5]},
 ])
 def test_invalid_requests_are_rejected(payload):
     assert client.post("/api/comparisons", json=payload).status_code == 422
@@ -98,6 +101,11 @@ def test_plan_matches_the_engine_grid():
     clean = client.post("/api/comparisons/plan", json={**base, "noise": 0.0}).json()
     assert clean["n_datasets"] == 1 and clean["total_runs"] == 2
     assert client.post("/api/comparisons/plan", json={**base, "system": "Nope"}).status_code == 422
+    # a grid: 2 systems x 2 noise levels x 2 dts, 3 seeds (clean data once)
+    grid = client.post("/api/comparisons/plan", json={
+        "systems": ["Lorenz", "Pendulum"], "models": ["SINDy-poly"], "seeds": 3,
+        "noises": [0.0, 0.05], "dts": [0.01, 0.02]}).json()
+    assert grid["n_datasets"] == 2 * 2 * (1 + 3) and grid["total_runs"] == 16
 
 
 def _log_batch(path, settings, models=("SINDy-poly",)):
@@ -115,19 +123,52 @@ def test_batch_from_elsewhere_rebuilds_its_request(tmp_path, monkeypatch):
                        models=("SINDy-poly", "SINDy-trig"))
     body = client.get(f"/api/comparisons/{batch}").json()
     assert body["state"] == "done"
-    assert body["request"] == {"system": "Van der Pol", "models": ["SINDy-poly", "SINDy-trig"],
-                               "noise": 0.01, "seeds": 2, "dt": 0.01, "n_samples": 1000}
+    assert body["request"] == {"systems": ["Van der Pol"], "models": ["SINDy-poly", "SINDy-trig"],
+                               "noises": [0.01], "seeds": 2, "dts": [0.01], "n_samples": 1000}
     assert body["summary"]["n_settings"] == 1 and len(body["summary"]["models"]) == 2
+    assert body["summary"]["settings"][0]["models"] == body["summary"]["models"]
 
 
-def test_multi_setting_batch_has_no_single_summary(tmp_path, monkeypatch):
+def test_multi_setting_batch_is_summarised_per_setting(tmp_path, monkeypatch):
     path = tmp_path / "runs.sqlite"
     monkeypatch.setenv("SINDY_RUNS_DB", str(path))
-    batch = _log_batch(path, [("Van der Pol", 0.0, 0), ("Van der Pol", 0.05, 0)])
+    batch = _log_batch(path, [("Van der Pol", 0.05, 0), ("Van der Pol", 0.0, 0)])
     body = client.get(f"/api/comparisons/{batch}").json()
-    assert body["request"] is None
-    assert body["summary"] == {"models": [], "best": {}, "n_settings": 2}
-    assert len(body["runs"]) == 2
+    assert body["request"]["noises"] == [0.0, 0.05]
+    summary = body["summary"]
+    assert summary["n_settings"] == 2 and summary["models"] == []  # no single summary
+    assert [(s["system"], s["noise"]) for s in summary["settings"]] == [
+        ("Van der Pol", 0.0), ("Van der Pol", 0.05)]
+    assert all(s["n_seeds"] == 1 and len(s["models"]) == 1 for s in summary["settings"])
+    assert {r["noise"] for r in body["runs"]} == {0.0, 0.05}  # runs carry their setting
+
+
+def test_partial_grid_has_no_request(tmp_path, monkeypatch):
+    # Lorenz only at 0 %, Van der Pol only at 5 %: not a grid the form can express
+    path = tmp_path / "runs.sqlite"
+    monkeypatch.setenv("SINDY_RUNS_DB", str(path))
+    batch = _log_batch(path, [("Lorenz", 0.0, 0), ("Van der Pol", 0.05, 0)])
+    body = client.get(f"/api/comparisons/{batch}").json()
+    assert body["request"] is None and body["summary"]["n_settings"] == 2
+
+
+def test_grid_end_to_end():
+    r = client.post("/api/comparisons", json={
+        "systems": ["Van der Pol", "Lotka-Volterra"], "models": ["SINDy-poly"],
+        "noises": [0.01, 0.0], "seeds": 2, "n_samples": 1000})
+    assert r.status_code == 202
+    start = r.json()
+    # noise-free data runs once: 2 systems x (1 clean + 2 noisy seeds)
+    assert start["n_datasets"] == 6 and start["total_runs"] == 6
+
+    body = _wait(start["batch_id"])
+    assert body["state"] == "done", body["log_tail"]
+    settings = body["summary"]["settings"]
+    assert [(s["system"], s["noise"], s["n_seeds"]) for s in settings] == [
+        ("Lotka-Volterra", 0.0, 1), ("Lotka-Volterra", 0.01, 2),
+        ("Van der Pol", 0.0, 1), ("Van der Pol", 0.01, 2)]
+    assert body["request"]["systems"] == ["Van der Pol", "Lotka-Volterra"]
+    assert body["request"]["noises"] == [0.0, 0.01]
 
 
 def test_one_job_at_a_time_and_cancel():

@@ -1,20 +1,48 @@
 """Request bodies and display metadata for the API."""
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, model_validator
 
 from engine.harness import TABLE_METRICS
 
 NOISE_CHOICES = [0.0, 0.005, 0.01, 0.02, 0.05, 0.1]
+DT_CHOICES = [0.005, 0.01, 0.02, 0.05]
+
+Noise = Annotated[float, Field(ge=0.0, le=0.5)]
+Dt = Annotated[float, Field(gt=0.0, le=0.1)]
 
 
 class ComparisonRequest(BaseModel):
-    """One benchmark dataset setting x a set of models. Several seeds give
-    independent noise draws; the summary reports the median over them."""
-    system: str
+    """A grid of benchmark datasets (systems x noise levels x sampling
+    intervals x seeds) and the models to fit to each: exactly what the CLI
+    takes. Several seeds give independent noise draws; summaries report the
+    median over them."""
+    systems: list[str] = Field(min_length=1)
     models: list[str] = Field(min_length=1)
-    noise: float = Field(0.0, ge=0.0, le=0.5)
+    noises: list[Noise] = Field([0.0], min_length=1)
     seeds: int = Field(1, ge=1, le=10)
-    dt: float = Field(0.01, gt=0.0, le=0.1)
+    dts: list[Dt] = Field([0.01], min_length=1)
     n_samples: int = Field(5000, ge=500, le=20000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _single_values(cls, data):
+        """Accept the original one-dataset form {system, noise, dt} too."""
+        if isinstance(data, dict):
+            data = dict(data)
+            for one, many in (("system", "systems"), ("noise", "noises"), ("dt", "dts")):
+                if one in data and many not in data:
+                    data[many] = [data.pop(one)]
+        return data
+
+    @model_validator(mode="after")
+    def _dedupe(self):
+        # keep the user's order, drop repeats (they would only duplicate runs)
+        self.systems = list(dict.fromkeys(self.systems))
+        self.models = list(dict.fromkeys(self.models))
+        self.noises = sorted(set(self.noises))
+        self.dts = sorted(set(self.dts))
+        return self
 
 
 # Labels and explanations for the score axes (the direction comes from the

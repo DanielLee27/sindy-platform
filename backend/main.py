@@ -18,8 +18,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 
 from backend import explorer, history, serialize
-from backend.jobs import JobManager, estimate_seconds, store_path
-from backend.schemas import NOISE_CHOICES, ComparisonRequest, metric_meta
+from backend.jobs import JobManager, estimate_grid_seconds, estimate_seconds, store_path
+from backend.schemas import DT_CHOICES, NOISE_CHOICES, ComparisonRequest, metric_meta
 from engine.benchmarks import grid_settings
 from engine.candidates import CANDIDATES, pysr_available
 from engine.store import RunStore, _git_commit
@@ -67,6 +67,8 @@ def options():
         "systems": systems,
         "models": models,
         "noise_choices": NOISE_CHOICES,
+        "dt_choices": DT_CHOICES,
+        "n_samples_default": ComparisonRequest.model_fields["n_samples"].default,
         "metrics": metric_meta(),
         "pysr_installed": pysr_available(),
     }
@@ -74,19 +76,20 @@ def options():
 
 def _plan(req: ComparisonRequest):
     """Validate a request and work out what the engine will run."""
-    if req.system not in DEMO_SYSTEMS:
-        raise HTTPException(422, f"Unknown system {req.system!r}")
+    unknown_sys = [s for s in req.systems if s not in DEMO_SYSTEMS]
+    if unknown_sys:
+        raise HTTPException(422, f"Unknown system(s): {', '.join(unknown_sys)}")
     unknown = [m for m in req.models if m not in CANDIDATES]
     if unknown:
         raise HTTPException(422, f"Unknown model(s): {', '.join(unknown)}")
     seeds = list(range(req.seeds))
     # grid_settings is what make_grid uses, so the counts match the real run
     # (e.g. noise-free data is identical across seeds and runs once).
-    n_datasets = len(grid_settings([req.system], [req.noise], [req.dt], [req.n_samples], seeds))
+    settings = grid_settings(req.systems, req.noises, req.dts, [req.n_samples], seeds)
     return {
-        "n_datasets": n_datasets,
-        "total_runs": n_datasets * len(req.models),
-        "eta_seconds": estimate_seconds(req.system, req.models, n_datasets),
+        "n_datasets": len(settings),
+        "total_runs": len(settings) * len(req.models),
+        "eta_seconds": estimate_grid_seconds(settings, req.models),
         "seeds": seeds,
     }
 
@@ -102,9 +105,9 @@ def plan_comparison(req: ComparisonRequest):
 def start_comparison(req: ComparisonRequest):
     """Start a comparison job; poll GET /api/comparisons/{batch_id} for results."""
     p = _plan(req)
-    args = ["--systems", req.system, "--models", *req.models, "--noise", str(req.noise),
-            "--dt", str(req.dt), "--length", str(req.n_samples),
-            "--seeds", *map(str, p["seeds"])]
+    args = ["--systems", *req.systems, "--models", *req.models,
+            "--noise", *map(str, req.noises), "--dt", *map(str, req.dts),
+            "--length", str(req.n_samples), "--seeds", *map(str, p["seeds"])]
     try:
         job = jobs.start(args, p["total_runs"], p["eta_seconds"], req.model_dump())
     except RuntimeError:

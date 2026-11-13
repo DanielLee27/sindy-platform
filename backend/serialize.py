@@ -12,11 +12,13 @@ import numpy as np
 import pandas as pd
 
 from engine.candidates import CANDIDATES
-from engine.harness import TABLE_METRICS, comparison_table, with_settings
+from engine.harness import SETTING_COLUMNS, TABLE_METRICS, comparison_table, with_settings
+from pipeline.systems import DEMO_SYSTEMS
 
 # Per-run fields sent to the browser (everything else stays in the store).
 RUN_FIELDS = [
-    "run_id", "model_name", "family", "status", "error", "seed",
+    "run_id", "model_name", "family", "status", "error",
+    "system", "noise", "dt", "n_samples", "seed",
     "fit_seconds", "n_terms", "interpretability", "reconstruction_error",
     "forecast_nrmse", "valid_time", "valid_time_frac", "stability", "stability_frac",
     "term_precision", "term_recall", "term_f1", "coef_error", "equations",
@@ -52,28 +54,23 @@ def runs_json(runs):
     return [clean({k: r.get(k) for k in RUN_FIELDS}) for r in df.to_dict("records")]
 
 
-def summary_json(runs):
-    """
-    One entry per model: every TABLE_METRICS axis aggregated over seeds,
-    plus `best`: for each metric with a direction, the model(s) with the
-    best value (only when at least two models have a value).
-    """
-    if runs.empty:
-        return {"models": [], "best": {}, "n_settings": 0}
-    table = comparison_table(runs)
-    # A per-model summary only makes sense for ONE dataset setting. Batches
-    # from the CLI or Streamlit can span several; those are browsed in the
-    # run history instead of being collapsed into one misleading row.
-    if len(table) != 1:
-        return {"models": [], "best": {}, "n_settings": len(table)}
-    row = table.iloc[0]
-    n_runs = runs.groupby("model_name").size()
+def system_order(names):
+    """Systems in registry order (as in the forms), then anything else."""
+    known = [s for s in DEMO_SYSTEMS if s in set(names)]
+    return known + sorted(set(names) - set(known))
 
+
+def _setting_summary(sub, row):
+    """One dataset setting: every TABLE_METRICS axis per model (aggregated
+    over seeds by comparison_table), plus `best`: for each metric with a
+    direction, the model(s) with the best value (only when at least two
+    models have a value)."""
+    n_runs = sub.groupby("model_name").size()
     models = []
-    for m in model_order(runs["model_name"].unique()):
+    for m in model_order(sub["model_name"].unique()):
         models.append({
             "model_name": m,
-            "family": runs.loc[runs["model_name"] == m, "family"].iloc[0],
+            "family": sub.loc[sub["model_name"] == m, "family"].iloc[0],
             "n_runs": int(n_runs.get(m, 0)),
             "metrics": {k: clean(row.get((k, m))) for k in TABLE_METRICS},
         })
@@ -86,21 +83,62 @@ def summary_json(runs):
             continue
         target = min(vals.values()) if direction == "lower" else max(vals.values())
         best[k] = [m for m, v in vals.items() if v == target]
-    return {"models": models, "best": best, "n_settings": 1}
+    return models, best
+
+
+def summary_json(runs):
+    """
+    `settings`: one entry per dataset setting (system, noise, dt, n_samples)
+    in registry / ascending order, each with its per-model summary.
+    `models` / `best` repeat that summary when the batch has exactly one
+    setting (the common case) and are empty otherwise.
+    """
+    if runs.empty:
+        return {"models": [], "best": {}, "n_settings": 0, "settings": []}
+    df = with_settings(runs)
+    table = comparison_table(df)
+    systems = system_order(df["system"].unique())
+    # pivot_table(dropna=False) fills in every combination of the index
+    # levels; keep only the settings that were actually run.
+    ran = set(df.groupby(SETTING_COLUMNS).groups)
+    keys = sorted((k for k in table.index if k in ran),
+                  key=lambda k: (systems.index(k[0]), k[1], k[2], k[3]))
+
+    settings = []
+    for key in keys:
+        system, noise, dt, n_samples = key
+        part = df[(df["system"] == system) & (df["noise"] == noise)
+                  & (df["dt"] == dt) & (df["n_samples"] == n_samples)]
+        models, best = _setting_summary(part, table.loc[key])
+        settings.append(clean({
+            "system": system, "noise": noise, "dt": dt, "n_samples": n_samples,
+            "n_seeds": part["seed"].nunique(), "models": models, "best": best,
+        }))
+
+    single = settings[0] if len(settings) == 1 else {"models": [], "best": {}}
+    return {"models": single["models"], "best": single["best"],
+            "n_settings": len(settings), "settings": settings}
 
 
 def request_from_runs(runs):
-    """Rebuild the comparison settings of a stored batch (for batches the
-    API did not start itself). None if the batch spans several settings."""
+    """Rebuild the grid of a stored batch (for batches the API did not start
+    itself). None if it is not a full grid the form can express (e.g. two
+    sample lengths, or systems run at different noise levels)."""
     df = with_settings(runs)
-    if df.empty or df[["system", "noise", "dt", "n_samples"]].drop_duplicates().shape[0] != 1:
+    if df.empty or df["n_samples"].nunique() != 1:
         return None
-    r = df.iloc[0]
+    systems = system_order(df["system"].unique())
+    noises = sorted(float(v) for v in df["noise"].unique())
+    dts = sorted(float(v) for v in df["dt"].unique())
+    present = set(map(tuple, df[["system", "noise", "dt"]].drop_duplicates()
+                      .itertuples(index=False)))
+    if len(present) != len(systems) * len(noises) * len(dts):
+        return None
     return clean({
-        "system": r["system"],
+        "systems": systems,
         "models": model_order(df["model_name"].unique()),
-        "noise": float(r["noise"]),
+        "noises": noises,
         "seeds": int(df["seed"].nunique()),
-        "dt": float(r["dt"]),
-        "n_samples": int(r["n_samples"]),
+        "dts": dts,
+        "n_samples": int(df["n_samples"].iloc[0]),
     })
