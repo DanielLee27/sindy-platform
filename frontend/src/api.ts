@@ -252,3 +252,99 @@ export const historyApi = {
   trend: (metric: string, f: HistoryFilters) => request<Trend>(`/history/trend${query({ metric, ...f })}`),
   csvUrl: (f: HistoryFilters) => `/api/runs.csv${query({ ...f })}`,
 }
+
+// --------------------------------------------------------------- explorer ---
+// Single fits through pipeline.run_pipeline (backend/explorer.py).
+
+export interface ParamSpec {
+  kind: 'int' | 'float'
+  default: number
+  min: number
+  max: number
+  step: number
+  help: string
+}
+
+export interface ExplorerSystem {
+  name: string
+  description: string
+  var_names: string[]
+  params: Record<string, number>
+  t_end: number
+  dt: number
+  /** suggested model settings for this system, e.g. {degree: 3} */
+  suggested: Record<string, number>
+  suggested_model: string
+}
+
+export interface ExplorerModel {
+  name: string
+  description: string
+  params: Record<string, ParamSpec>
+}
+
+export interface ExplorerOptions {
+  systems: ExplorerSystem[]
+  models: ExplorerModel[]
+  deriv_methods: { key: DerivMethod; label: string; help: string }[]
+  limits: { noise: [number, number]; t_end: [number, number]; seed: [number, number] }
+  max_csv_chars: number
+}
+
+export type DerivMethod = 'finite_difference' | 'smoothed_fd'
+
+export type ExplorerData =
+  | { kind: 'demo'; system: string; params: Record<string, number>; noise: number; t_end: number; seed: number }
+  | { kind: 'csv'; csv: string; time_column: string | null; dt: number }
+
+export interface FitRequest {
+  data: ExplorerData
+  model: string
+  model_params: Record<string, number>
+  scale: boolean
+  deriv_method: DerivMethod
+  simulate?: boolean
+}
+
+export interface FitResult {
+  model: string
+  params: Record<string, number>
+  scaled: boolean
+  deriv_method: DerivMethod
+  var_names: string[]
+  equations: string[]
+  /** null for uploaded data (no ground truth) */
+  true_equations: string[] | null
+  score: number
+  /** [variable][library term] */
+  coefficients: number[][]
+  library: string[]
+  n_active: number
+  n_samples: number
+  n_vars: number
+  dt: number
+  notes: string[]
+  /** false: fitted without the forward simulation (it follows separately) */
+  simulated: boolean
+  series: {
+    stride: number
+    t: number[]
+    /** one array per variable */
+    x: number[][]
+    /** null if not simulated or the simulation failed; may be shorter than t */
+    x_sim: number[][] | null
+  }
+}
+
+export interface CsvPeek {
+  columns: string[]
+  numeric: boolean[]
+  n_rows: number
+}
+
+export const explorerApi = {
+  options: () => request<ExplorerOptions>('/explorer/options'),
+  peekCsv: (csv: string) => request<CsvPeek>('/explorer/csv', { method: 'POST', body: JSON.stringify({ csv }) }),
+  fit: (body: FitRequest, signal?: AbortSignal) =>
+    request<FitResult>('/explorer/fit', { method: 'POST', body: JSON.stringify(body), signal }),
+}

@@ -3,9 +3,10 @@ import { api, type Options } from './api'
 import TopNav from './components/TopNav'
 import { useRoute } from './route'
 import ComparisonView from './views/ComparisonView'
+import ExplorerView from './views/ExplorerView'
 import HistoryView from './views/HistoryView'
 
-const TITLES = { compare: 'Model comparison', history: 'Run history' }
+const TITLES = { explorer: 'Explorer', compare: 'Model comparison', history: 'Run history' }
 
 export default function App() {
   const route = useRoute()
@@ -26,7 +27,7 @@ export default function App() {
       <TopNav apiOk={apiOk} route={route} />
       <main className="page">
         <div className="page-head">
-          <span className="breadcrumb">Engine</span>
+          <span className="breadcrumb">{route.view === 'explorer' ? 'Single fit' : 'Engine'}</span>
           <h1>{TITLES[route.view]}</h1>
         </div>
         {options && route.view === 'compare' && (
@@ -34,6 +35,8 @@ export default function App() {
           <ComparisonView key={route.param ?? 'new'} options={options} openBatch={route.param} />
         )}
         {options && route.view === 'history' && <HistoryView options={options} />}
+        {/* Explorer has its own options (the pipeline registries), so it only needs the API up */}
+        {apiOk && route.view === 'explorer' && <ExplorerView />}
         {!options && !error && <div className="card empty">Loading systems and models…</div>}
         {error && (
           <div className="error-box">
