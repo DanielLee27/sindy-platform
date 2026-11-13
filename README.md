@@ -29,31 +29,44 @@ Then open http://localhost:8501. Three pages:
   happens as a background job (the CLI below) and every run is logged.
 - **Run history**: browse, filter and export every logged run.
 
-## Run the web front end (React + FastAPI, in progress)
+## Run the web front end (React + FastAPI)
 
 Two terminals, both from the project root. Needs Node.js 20+.
 
 ```
-# 1. API (wraps the engine; docs at http://localhost:8000/docs)
+# Terminal 1: the API (wraps the engine; endpoint docs at http://localhost:8000/docs)
 .venv\Scripts\python -m uvicorn backend.main:app --port 8000
+```
 
-# 2. Frontend (first time only: cd frontend && npm install)
+```
+# Terminal 2: the frontend (first time only: npm install)
 cd frontend
 npm run dev
 ```
 
-Then open http://localhost:5173. The dev server forwards `/api` to port
-8000. Two views so far:
+Then open **http://localhost:5173** (not :8000, which is only the API). The
+dev server forwards `/api` to port 8000. Three views, covering everything the
+Streamlit pages do:
 
-- **Compare** (`#/compare`): pick a system, noise level, seeds and models,
-  run them through the engine, and compare every score axis. Each batch has
-  its own URL (`#/compare/<batch_id>`).
+- **Explorer** (`#/explorer`): fit one SINDy model to a demo system (with
+  its own parameters, noise, duration and seed) or an uploaded CSV, then
+  inspect the equations next to the truth, R² and sparsity, phase portraits,
+  trajectories, a forward simulation of the recovered model, and the
+  coefficient matrix.
+- **Compare** (`#/compare`): pick one or more systems, noise levels and
+  sampling intervals, the number of seeds and samples, and the models; the
+  grid runs through the engine as a background job. Results show every score
+  axis per dataset, plus score-vs-noise charts and a dataset x model table
+  for grids. Each batch has its own URL (`#/compare/<batch_id>`) and a CSV
+  download.
 - **History** (`#/history`): every run in `results/runs.sqlite` (from this
   app, Streamlit and the CLI alike): totals, filters, score-vs-noise charts,
-  batches, a sortable runs table with per-run details, and CSV export.
+  batches (each can be opened in Compare), a sortable runs table with
+  per-run details, and CSV export.
 
-Runs go through the same CLI and the same `results/runs.sqlite`, so the
-Streamlit pages see them too.
+Comparison runs go through the same CLI and the same `results/runs.sqlite`,
+so the Streamlit pages see them too. Explorer fits are not logged (as in
+Streamlit).
 
 ## Run benchmarks from the command line
 
