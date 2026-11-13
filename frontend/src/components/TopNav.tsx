@@ -13,9 +13,9 @@ export default function TopNav({ apiOk, route }: { apiOk: boolean | null; route:
         SINDy Platform
       </a>
       <nav className="nav-links">
+        {link('explorer', 'Explorer')}
         {link('compare', 'Compare')}
         {link('history', 'History')}
-        <span className="nav-link disabled" aria-disabled="true">Explorer<span className="nav-soon">soon</span></span>
       </nav>
       <div className="topnav-right muted">
         <span className={`status-dot ${apiOk === null ? '' : apiOk ? 'ok' : 'bad'}`} />
