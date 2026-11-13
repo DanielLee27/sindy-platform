@@ -1,15 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { api, ApiError, type Comparison, type MetricKey, type Options } from '../api'
+import { api, ApiError, historyApi, type Comparison, type MetricKey, type Options, type Trend } from '../api'
 import ComparisonTable from '../components/ComparisonTable'
 import EquationsPanel from '../components/EquationsPanel'
 import ModelCards from '../components/ModelCards'
 import ProgressStrip from '../components/ProgressStrip'
 import RunBar from '../components/RunBar'
+import SettingsTable from '../components/SettingsTable'
 import SystemTiles from '../components/SystemTiles'
-import { CHART_METRICS, modelColor } from '../format'
+import { CHART_METRICS, modelColor, settingLabel, toggle } from '../format'
 
 // Recharts is large; load it only once there is a chart to draw.
 const MetricChart = lazy(() => import('../components/MetricChart'))
+const TrendChart = lazy(() => import('../components/history/TrendChart'))
 
 const POLL_MS = 1500
 const LAST_BATCH_KEY = 'sindy.lastBatch'
@@ -21,37 +23,44 @@ const forget = () => { try { localStorage.removeItem(LAST_BATCH_KEY) } catch { /
 const recall = () => { try { return localStorage.getItem(LAST_BATCH_KEY) } catch { return null } }
 
 /**
- * Model comparison: choose a benchmark dataset and models, run them through
- * the real engine (via the API), and compare the scores. All numbers shown
- * come from the backend; this component only manages UI state.
+ * Model comparison: choose a grid of benchmark datasets (systems x noise
+ * levels x sampling) and models, run them through the real engine (via the
+ * API), and compare the scores, per dataset and across the grid. All
+ * numbers shown come from the backend; this component only manages UI state.
  */
 export default function ComparisonView({ options, openBatch }: {
   options: Options
   /** batch to show on arrival (e.g. "Open in Compare" from the run history) */
   openBatch?: string | null
 }) {
-  const [system, setSystem] = useState(options.systems[0]?.name ?? '')
-  const [noise, setNoise] = useState(options.noise_choices.includes(0.01) ? 0.01 : options.noise_choices[0])
+  const [systems, setSystems] = useState([options.systems[0]?.name ?? ''])
+  const [noises, setNoises] = useState([options.noise_choices.includes(0.01) ? 0.01 : options.noise_choices[0]])
   const [seeds, setSeeds] = useState(1)
+  const [dts, setDts] = useState([options.dt_choices.includes(0.01) ? 0.01 : options.dt_choices[0]])
+  const [nSamples, setNSamples] = useState(options.n_samples_default)
   const [models, setModels] = useState(options.models.filter((m) => m.default_selected).map((m) => m.name))
   const [metric, setMetric] = useState<MetricKey>('reconstruction_error')
-  const [plan, setPlan] = useState<{ total_runs: number; eta_seconds: number } | null>(null)
+  const [plan, setPlan] = useState<{ n_datasets: number; total_runs: number; eta_seconds: number } | null>(null)
 
   const [batchId, setBatchId] = useState<string | null>(() => openBatch ?? recall())
   const [job, setJob] = useState<Comparison | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [selected, setSelected] = useState(0)   // which dataset setting is shown in full
+  const [trend, setTrend] = useState<Trend | null>(null)
 
   const running = job?.state === 'running'
+  const request = useMemo(() => ({ systems, models, noises, seeds, dts, n_samples: nSamples }),
+    [systems, models, noises, seeds, dts, nSamples])
 
   // Ask the backend what the current settings would run (count + duration).
   useEffect(() => {
     if (!models.length) return
     let stop = false
-    api.planComparison({ system, models, noise, seeds })
+    api.planComparison(request)
       .then((p) => { if (!stop) setPlan(p) })
       .catch(() => { if (!stop) setPlan(null) })
     return () => { stop = true }
-  }, [system, models, noise, seeds])
+  }, [request, models.length])
 
   // Poll the job while it runs; fetch once otherwise (e.g. after a reload).
   useEffect(() => {
@@ -68,8 +77,14 @@ export default function ComparisonView({ options, openBatch }: {
         const r = j.request
         if (first && r) {
           const known = new Set(options.models.map((m) => m.name))
-          setSystem(r.system); setNoise(r.noise); setSeeds(r.seeds)
-          setModels(r.models.filter((m) => known.has(m)))  // a model may have been removed since
+          const knownSys = new Set(options.systems.map((s) => s.name))
+          const sys = r.systems.filter((s) => knownSys.has(s))
+          if (sys.length) setSystems(sys)
+          setNoises(r.noises); setSeeds(r.seeds)
+          if (r.dts?.length) setDts(r.dts)
+          if (r.n_samples) setNSamples(r.n_samples)
+          const ms = r.models.filter((m) => known.has(m))  // a model may have been removed since
+          if (ms.length) setModels(ms)
         }
         first = false
         if (j.state === 'running') timer = window.setTimeout(tick, POLL_MS)
@@ -82,30 +97,41 @@ export default function ComparisonView({ options, openBatch }: {
     }
     tick()
     return () => { stop = true; window.clearTimeout(timer) }
-  }, [batchId, options.models])
+  }, [batchId, options.models, options.systems])
+
+  const summary = job?.summary
+  const settings = useMemo(() => summary?.settings ?? [], [summary])
+  const nNoises = new Set(settings.map((s) => s.noise)).size
+
+  // Score vs noise across the grid: the run-history trend, for this batch.
+  useEffect(() => {
+    if (!batchId || nNoises < 2) return
+    let stop = false
+    historyApi.trend(metric, { batch_id: batchId })
+      .then((t) => { if (!stop) setTrend(t) })
+      .catch(() => { if (!stop) setTrend(null) })
+    return () => { stop = true }
+  }, [batchId, metric, nNoises, job?.done])
 
   const run = useCallback(async () => {
     setError(null)
     try {
-      const res = await api.startComparison({ system, models, noise, seeds })
+      const res = await api.startComparison(request)
       remember(res.batch_id)
       // Shareable/reloadable URL for this batch, without remounting the view
       // (replaceState does not fire hashchange).
       window.history.replaceState(null, '', `#/compare/${res.batch_id}`)
-      setJob(null)
+      setJob(null); setTrend(null); setSelected(0)
       setBatchId(res.batch_id)
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [system, models, noise, seeds])
+  }, [request])
 
   const cancel = useCallback(async () => {
     if (!batchId) return
     try { await api.cancelComparison(batchId) } catch (e) { setError((e as Error).message) }
   }, [batchId])
-
-  const toggleModel = (name: string) =>
-    setModels((cur) => cur.includes(name) ? cur.filter((m) => m !== name) : [...cur, name])
 
   // Colour by registry position so a model keeps its colour across batches.
   const colorOf = useMemo(() => {
@@ -113,50 +139,116 @@ export default function ComparisonView({ options, openBatch }: {
     return (name: string) => modelColor(idx.get(name) ?? options.models.length)
   }, [options.models])
 
-  const summary = job?.summary
-  const hasResults = !!summary && summary.models.length > 0
-  const resultSystem = options.systems.find((s) => s.name === (job?.request?.system ?? system))
+  const cur = settings[Math.min(selected, settings.length - 1)]
+  const curSystem = cur && options.systems.find((s) => s.name === cur.system)
+  const curRuns = useMemo(() => (job?.runs ?? []).filter((r) => cur && r.system === cur.system
+    && r.noise === cur.noise && r.dt === cur.dt && r.n_samples === cur.n_samples), [job?.runs, cur])
+  const gridModels = useMemo(() => {
+    const names = new Set(settings.flatMap((s) => s.models.map((m) => m.model_name)))
+    return [...options.models.map((m) => m.name).filter((n) => names.has(n)),
+      ...[...names].filter((n) => !options.models.some((m) => m.name === n)).sort()]
+  }, [settings, options.models])
+  const failedRuns = (job?.runs ?? []).filter((r) => r.status !== 'ok')
   const metricMeta = options.metrics.find((m) => m.key === metric)!
-  const req = job?.request
+  const isGrid = settings.length > 1
+
+  const metricPicker = (
+    <div className="segmented">
+      {CHART_METRICS.map((k) => {
+        const m = options.metrics.find((x) => x.key === k)
+        return (
+          <button key={k} className={k === metric ? 'on' : ''} onClick={() => setMetric(k)}
+            aria-pressed={k === metric} aria-label={m?.label} title={m?.description}>
+            {m?.label}
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
     <>
-      <SystemTiles systems={options.systems} selected={system} onSelect={setSystem} disabled={running} />
+      <SystemTiles systems={options.systems} selected={systems} disabled={running}
+        onToggle={(name) => setSystems((cur) => toggle(cur, name))} />
 
-      <RunBar system={system} models={options.models} noiseChoices={options.noise_choices}
-        noise={noise} seeds={seeds} selectedModels={models} running={running}
-        plan={models.length ? plan : null}
-        onNoise={setNoise} onSeeds={setSeeds} onToggleModel={toggleModel} onRun={run} />
+      <RunBar systems={systems} models={options.models} noiseChoices={options.noise_choices}
+        dtChoices={options.dt_choices} noises={noises} seeds={seeds} dts={dts} nSamples={nSamples}
+        selectedModels={models} running={running} plan={models.length ? plan : null}
+        onNoises={setNoises} onSeeds={setSeeds} onDts={setDts} onSamples={setNSamples}
+        onToggleModel={(name) => setModels((cur) => cur.includes(name) ? cur.filter((m) => m !== name) : [...cur, name])}
+        onRun={run} />
 
       {!options.pysr_installed && (
         <p className="faint note">PySR is not installed in the backend environment (see requirements-pysr.txt).</p>
       )}
       {error && <div className="error-box" style={{ marginBottom: 16 }}>{error}</div>}
       {job && <ProgressStrip job={job} onCancel={cancel} />}
+      {job && job.runs.length > 0 && (
+        <div className="batch-actions">
+          {failedRuns.length > 0 && (
+            <details className="disclosure failed-runs">
+              <summary className="bad-text">{failedRuns.length} failed run{failedRuns.length === 1 ? '' : 's'}</summary>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Dataset</th><th className="num">Seed</th><th>Model</th><th>Error</th></tr></thead>
+                  <tbody>
+                    {failedRuns.map((r) => (
+                      <tr key={r.run_id}>
+                        <td>{r.system} · {+(r.noise * 100).toFixed(2)}% noise</td>
+                        <td className="num mono">{r.seed}</td>
+                        <td>{r.model_name}</td>
+                        <td className="mono bad-text">{r.error ?? 'failed'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+          <a className="btn btn-small" href={historyApi.csvUrl({ batch_id: job.batch_id })}
+            download={`comparison_${job.batch_id}.csv`}>Download these runs (CSV)</a>
+        </div>
+      )}
 
       {!job && !batchId && (
         <section className="card empty">
-          Pick a system, a noise level and the models to compare, then press <b>Run comparison</b>.
+          Pick one or more systems and noise levels, the models to compare, then press <b>Run comparison</b>.
           <br /><span className="faint">SINDy runs take about a second each; PySR runs take minutes.</span>
         </section>
       )}
 
-      {summary && summary.n_settings > 1 && (
-        <section className="card empty">
-          This batch covers {summary.n_settings} dataset settings, so it has no single per-model
-          summary. Browse it under <a href="#/history">Run history</a>.
+      {isGrid && (
+        <section className="card card-pad" style={{ marginBottom: 16 }}>
+          <div className="chart-head">
+            <div className="card-title" style={{ margin: 0 }}>
+              All {settings.length} datasets <span className="faint card-sub">{metricMeta.label}</span>
+            </div>
+            {metricPicker}
+          </div>
+          <p className="faint metric-desc">{metricMeta.description}</p>
+          {nNoises > 1 && trend && (
+            <Suspense fallback={<div className="empty">Loading chart…</div>}>
+              <TrendChart trend={trend} meta={metricMeta} colorOf={colorOf} />
+            </Suspense>
+          )}
+          <SettingsTable settings={settings} metric={metric} meta={metricMeta} models={gridModels}
+            colorOf={colorOf} selected={Math.min(selected, settings.length - 1)} onSelect={setSelected} />
         </section>
       )}
 
-      {hasResults && (
+      {cur && cur.models.length > 0 && (
         <>
           <div className="results-head">
-            <h2>{req?.system ?? resultSystem?.name}</h2>
-            {req && (
-              <span className="faint">
-                noise {+(req.noise * 100).toFixed(2)}% · {req.seeds} seed{req.seeds === 1 ? '' : 's'}
-                {req.dt ? ` · dt ${req.dt}` : ''}{req.n_samples ? ` · ${req.n_samples} samples` : ''}
-              </span>
+            <h2>{cur.system}</h2>
+            <span className="faint">
+              noise {+(cur.noise * 100).toFixed(2)}% · {cur.n_seeds} seed{cur.n_seeds === 1 ? '' : 's'}
+              {` · dt ${cur.dt} · ${cur.n_samples.toLocaleString()} samples`}
+            </span>
+            {isGrid && (
+              <select className="select select-compact results-pick" value={Math.min(selected, settings.length - 1)}
+                aria-label="Dataset shown" onChange={(e) => setSelected(Number(e.target.value))}>
+                {settings.map((s, i) => <option key={i} value={i}>{settingLabel(s, settings)}</option>)}
+              </select>
             )}
           </div>
 
@@ -165,28 +257,19 @@ export default function ComparisonView({ options, openBatch }: {
               <section className="card card-pad">
                 <div className="chart-head">
                   <div className="card-title" style={{ margin: 0 }}>{metricMeta.label}</div>
-                  <div className="segmented">
-                    {CHART_METRICS.map((k) => (
-                      <button key={k} className={k === metric ? 'on' : ''} onClick={() => setMetric(k)}
-                        aria-pressed={k === metric}
-                        aria-label={options.metrics.find((m) => m.key === k)?.label}
-                        title={options.metrics.find((m) => m.key === k)?.description}>
-                        {options.metrics.find((m) => m.key === k)?.label}
-                      </button>
-                    ))}
-                  </div>
+                  {!isGrid && metricPicker}
                 </div>
-                <p className="faint metric-desc">{metricMeta.description}</p>
+                {!isGrid && <p className="faint metric-desc">{metricMeta.description}</p>}
                 <Suspense fallback={<div className="empty">Loading chart…</div>}>
-                  <MetricChart models={summary.models} metric={metric} meta={metricMeta}
-                    colorOf={colorOf} best={summary.best[metric] ?? []} />
+                  <MetricChart models={cur.models} metric={metric} meta={metricMeta}
+                    colorOf={colorOf} best={cur.best[metric] ?? []} />
                 </Suspense>
               </section>
 
               <section className="card">
                 <div className="card-title card-pad" style={{ paddingBottom: 0 }}>All score axes</div>
-                <ComparisonTable models={summary.models} metrics={options.metrics}
-                  best={summary.best} colorOf={colorOf} />
+                <ComparisonTable models={cur.models} metrics={options.metrics}
+                  best={cur.best} colorOf={colorOf} />
                 <p className="faint table-note">
                   Median over seeds. Highlighted = best in the column. “–” = no value
                   (e.g. the forecast diverged, or the model has no named terms). Hover a header for its definition.
@@ -196,15 +279,15 @@ export default function ComparisonView({ options, openBatch }: {
 
             <aside className="results-side">
               <div className="side-title">Models</div>
-              <ModelCards models={summary.models} best={summary.best} colorOf={colorOf} />
+              <ModelCards models={cur.models} best={cur.best} colorOf={colorOf} />
             </aside>
           </div>
 
-          {resultSystem && (
+          {curSystem && (
             <section className="card card-pad" style={{ marginTop: 16 }}>
               <div className="card-title">Recovered equations</div>
-              <EquationsPanel system={resultSystem} runs={job!.runs}
-                order={summary.models.map((m) => m.model_name)} colorOf={colorOf} />
+              <EquationsPanel system={curSystem} runs={curRuns}
+                order={cur.models.map((m) => m.model_name)} colorOf={colorOf} />
             </section>
           )}
         </>

@@ -467,3 +467,22 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
   .settings { position: static; }
 }
 .phase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+
+/* ------------------------------------------------------------ compare grid --- */
+
+.tile-check {
+  width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border-strong);
+  display: inline-grid; place-items: center; font-size: 11px; color: var(--bg); margin-right: 8px; flex: none;
+}
+.tile.selected .tile-check { background: var(--accent); border-color: var(--accent); }
+.tile-head .tile-name { margin-right: auto; }
+.select-compact { min-width: 0; padding: 5px 8px; font-size: 13px; }
+.results-head { flex-wrap: wrap; }
+.results-pick { margin-left: auto; max-width: 320px; }
+.settings-table th .swatch { margin-right: 6px; }
+.settings-table { margin-top: 8px; }
+.tile { display: flex; flex-direction: column; justify-content: flex-start; }
+.tile > * { width: 100%; }
+.batch-actions { display: flex; align-items: flex-start; gap: 12px; margin: -4px 0 16px; flex-wrap: wrap; }
+.batch-actions > .btn { margin-left: auto; }
+.failed-runs { flex: 1; min-width: 0; }

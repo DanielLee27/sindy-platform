@@ -34,6 +34,8 @@ export interface Options {
   systems: SystemInfo[]
   models: ModelInfo[]
   noise_choices: number[]
+  dt_choices: number[]
+  n_samples_default: number
   metrics: MetricInfo[]
   pysr_installed: boolean
 }
@@ -42,12 +44,13 @@ export type MetricKey =
   | 'reconstruction_error' | 'forecast_nrmse' | 'valid_time' | 'n_terms'
   | 'stability' | 'fit_seconds' | 'interpretability' | 'term_f1'
 
+/** A grid: every system x noise level x dt x seed, each fitted by every model. */
 export interface ComparisonRequest {
-  system: string
+  systems: string[]
   models: string[]
-  noise: number
+  noises: number[]
   seeds: number
-  dt?: number
+  dts?: number[]
   n_samples?: number
 }
 
@@ -64,6 +67,10 @@ export interface Run {
   family: string
   status: 'ok' | 'failed'
   error: string | null
+  system: string
+  noise: number
+  dt: number
+  n_samples: number
   seed: number
   fit_seconds: number | null
   n_terms: number | null
@@ -100,8 +107,24 @@ export interface Comparison {
   git_commit: string | null
   log_tail: string | null
   runs: Run[]
-  /** n_settings > 1: the batch spans several datasets, so no per-model summary */
-  summary: { models: ModelSummary[]; best: Partial<Record<MetricKey, string[]>>; n_settings: number }
+  summary: {
+    /** the per-model summary when the batch has one setting; empty otherwise */
+    models: ModelSummary[]
+    best: Partial<Record<MetricKey, string[]>>
+    n_settings: number
+    /** one summary per dataset setting, in registry / ascending order */
+    settings: SettingSummary[]
+  }
+}
+
+export interface SettingSummary {
+  system: string
+  noise: number
+  dt: number
+  n_samples: number
+  n_seeds: number
+  models: ModelSummary[]
+  best: Partial<Record<MetricKey, string[]>>
 }
 
 /** An HTTP error from the API, with its status code (e.g. 404, 409, 422). */
@@ -160,7 +183,7 @@ export interface BatchSummary {
   systems: string[]
   models: string[]
   noises: number[]
-  /** 1 = one dataset setting, so the batch can be opened in the Compare view */
+  /** distinct dataset settings (system x noise x dt x samples) in the batch */
   n_settings: number
 }
 

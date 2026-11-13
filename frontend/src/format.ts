@@ -1,5 +1,5 @@
 /** Display formatting only: no scores are computed in the frontend. */
-import type { MetricKey } from './api'
+import type { MetricKey, SettingSummary } from './api'
 
 /** Metrics that can be charted (stability and interpretability are categories). */
 export const CHART_METRICS: MetricKey[] = [
@@ -49,4 +49,21 @@ export function fmtDate(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+/** "Van der Pol · 1% noise · dt 0.01": only the parts that vary in the batch. */
+export function settingLabel(s: SettingSummary, all: SettingSummary[]): string {
+  const varies = (k: 'dt' | 'n_samples') => new Set(all.map((x) => x[k])).size > 1
+  return [
+    s.system,
+    `${fmtPct(s.noise)} noise`,
+    varies('dt') ? `dt ${s.dt}` : null,
+    varies('n_samples') ? `${s.n_samples.toLocaleString()} samples` : null,
+  ].filter(Boolean).join(' · ')
+}
+
+/** Toggle `v` in a multi-select, never leaving it empty. */
+export function toggle<T>(list: T[], v: T): T[] {
+  if (!list.includes(v)) return [...list, v]
+  return list.length > 1 ? list.filter((x) => x !== v) : list
 }
