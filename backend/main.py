@@ -16,6 +16,7 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
 
 from backend import explorer, history, serialize
 from backend.jobs import JobManager, estimate_grid_seconds, estimate_seconds, store_path
@@ -37,6 +38,13 @@ async def lifespan(_app):
 app = FastAPI(title="SINDy Platform API", version="0.1.0", lifespan=lifespan)
 app.include_router(history.router)  # /api/history/*, /api/runs*
 app.include_router(explorer.router)  # /api/explorer/*
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    """The API has no page of its own (the app is the React dev server on
+    :5173); send anyone who opens :8000 in a browser to the endpoint docs."""
+    return RedirectResponse("/docs")
 
 
 @app.get("/api/health")
