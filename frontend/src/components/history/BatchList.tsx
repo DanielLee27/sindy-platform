@@ -38,9 +38,7 @@ export default function BatchList({ batches, selected, onSelect, colorOf }: {
                 <span className="pill mono" title="Code version that produced these runs">{b.git_commit ?? 'no commit'}</span>
               </div>
             </button>
-            {b.n_settings === 1 && (
-              <a className="batch-open" href={`#/compare/${b.batch_id}`}>Open in Compare →</a>
-            )}
+            <a className="batch-open" href={`#/compare/${b.batch_id}`}>Open in Compare →</a>
           </div>
         )
       })}
