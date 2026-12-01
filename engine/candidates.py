@@ -20,6 +20,7 @@ from typing import Callable, Optional
 import numpy as np
 import pysindy as ps
 
+from engine.stls import NormalizedSTLSQ
 from engine.terms import compile_rhs
 from pipeline.models import run_sindy
 from pipeline.preprocess import estimate_derivatives, scale_data
@@ -94,11 +95,16 @@ class SindyCandidate(Candidate):
       scale          z-score first. OFF by default: independent per-variable
                      scaling rescales the library terms inconsistently and
                      distorts STLSQ's magnitude-based pruning. Opt-in only.
+      normalize      L2-normalize the LIBRARY COLUMNS for the solve but keep
+                     the threshold in original units (engine/stls.py). Unlike
+                     `scale`, this never changes the data or the coefficients'
+                     units. OFF by default so existing candidates are unchanged.
     """
     family = "SINDy"
 
     DEFAULTS = dict(library="poly", degree=3, n_frequencies=1, threshold=0.1,
-                    alpha=0.05, deriv_method="finite_difference", scale=False)
+                    alpha=0.05, deriv_method="finite_difference", scale=False,
+                    normalize=False)
 
     def __init__(self, name, **config):
         super().__init__(name, **{**self.DEFAULTS, **config})
@@ -117,7 +123,9 @@ class SindyCandidate(Candidate):
             X_dot = estimate_derivatives(X, t, method=c["deriv_method"])
             result = run_sindy(X, t, X_dot=X_dot, feature_names=list(var_names),
                                threshold=c["threshold"], alpha=c["alpha"],
-                               library=library)
+                               library=library,
+                               optimizer=NormalizedSTLSQ(threshold=c["threshold"], alpha=c["alpha"])
+                               if c["normalize"] else None)
 
         model = result["model"]
         coef = np.asarray(result["coefficients"])
