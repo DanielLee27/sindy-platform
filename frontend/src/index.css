@@ -486,3 +486,28 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
 .batch-actions { display: flex; align-items: flex-start; gap: 12px; margin: -4px 0 16px; flex-wrap: wrap; }
 .batch-actions > .btn { margin-left: auto; }
 .failed-runs { flex: 1; min-width: 0; }
+
+/* ---------------------------------------------------- explorer advice --- */
+
+.advice-summary { margin: 4px 0 12px; }
+.advice-picks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.advice-picks li { border-bottom: 1px solid var(--border); }
+.advice-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 4px; background: none; border: 0; cursor: pointer; text-align: left;
+}
+.advice-row:hover { background: var(--surface-hover); }
+.advice-model { font-weight: 500; }
+.verdict { font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.verdict.ok { background: var(--accent-soft); color: var(--accent-text); }
+.verdict.maybe { background: var(--warn-soft); color: var(--warn); }
+.verdict.no { color: var(--text-faint); border: 1px solid var(--border); }
+.advice-reasons { padding: 4px 4px 14px; display: grid; gap: 6px; color: var(--text-muted); max-width: 90ch; }
+.advice-reasons p { margin: 0; }
+.advice-reasons b { font-weight: 600; margin-right: 6px; }
+.advice-reasons b.for { color: var(--accent-text); }
+.advice-reasons b.against { color: var(--warn); }
+.advice-choices { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.advice-choices th, .advice-choices td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--border); }
+.advice-choices th { font-weight: 500; color: var(--text); white-space: nowrap; }
+.advice-choices td.mono { white-space: nowrap; color: var(--text); }

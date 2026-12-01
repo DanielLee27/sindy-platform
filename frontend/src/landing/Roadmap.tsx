@@ -11,8 +11,8 @@ const ITEMS: { status: Status; title: string; body: string; lead?: boolean }[] =
   {
     status: 'next',
     lead: true,
-    title: 'videre suggests the model for you',
-    body: 'Every logged run records features measured from the data alone, next to how each model scored. A recommender trained on that history will look at your data and tell you which model and which menu of terms to start with, before you run a single comparison.',
+    title: 'A learned recommender, next to the rules',
+    body: 'The rules version is in the Explorer now: ask "Which method should I use?" and every method comes back ranked with reasons for and against, plus a library chosen for your data. Next, a model trained on the run history will give its own ranking beside the rules. It never decides silently: where the two disagree, you see both.',
   },
   {
     status: 'planned',
@@ -52,7 +52,7 @@ export default function Roadmap() {
       <div className="vd-wrap">
         <div className="sec-head">
           <h2 id="next-h">Coming next.</h2>
-          <p>Nothing below is built yet. It is what the run history is being collected for.</p>
+          <p>Nothing below is built yet. Much of it is what the run history is being collected for.</p>
         </div>
         <div className="road">
           {ITEMS.map((it) => (
