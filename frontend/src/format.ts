@@ -30,9 +30,10 @@ export function fmtPct(v: number): string {
 /** Fixed colour per model, by position in the engine's registry. Hex (not
  *  CSS variables) because SVG chart attributes need literal colours; keep in
  *  sync with --model-N in index.css. */
-const MODEL_COLORS = ['#3987e5', '#e0a83a', '#22b07d', '#d95926', '#d55181', '#8f7cf0']
+const MODEL_COLORS = ['#3987e5', '#e0a83a', '#22b07d', '#d95926', '#8f7cf0', '#d55181', '#2aa3b3']
 export function modelColor(index: number): string {
-  return MODEL_COLORS[((index % 6) + 6) % 6]
+  const n = MODEL_COLORS.length
+  return MODEL_COLORS[((index % n) + n) % n]
 }
 
 /** "k/n" stable -> tone for a pill */

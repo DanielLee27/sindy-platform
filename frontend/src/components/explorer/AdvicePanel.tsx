@@ -89,8 +89,8 @@ export default function AdvicePanel({ data, dataKey }: { data: ExplorerData | nu
             ))}
           </ol>
           <p className="faint table-note">
-            To test the advice, run these methods side by side in Compare. The suggested library is
-            not in the Explorer's model list yet.
+            To run the suggested library here, pick "SINDy (suggested)" as the model. To test the
+            advice, run SINDy-suggested and the other methods side by side in Compare.
           </p>
         </>
       )}

@@ -222,6 +222,29 @@ CANDIDATES["SINDy-weak"] = WeakSindyCandidate("SINDy-weak")
 CANDIDATES["SINDy-ensemble"] = EnsembleSindyCandidate("SINDy-ensemble")
 
 
+class SuggestedSindyCandidate(Candidate):
+    """
+    SINDy with the library, threshold and derivative method chosen FOR EACH
+    DATASET by the rules in engine/suggest.py (from the training data only).
+    Unlike the fixed configs above, its settings change per dataset; the
+    chosen settings and their reasons are in FittedModel.extra["suggestion"].
+    The suggester's cut-offs were tuned on the five demo systems, so its
+    scores there are in-sample (docs/suggester_validation.md).
+    Cost: the suggestion takes ~0.2-1 s, then one SINDy fit.
+    """
+    family = "SINDy"
+
+    def fit(self, t, X, var_names):
+        from engine.suggest import suggested_candidate
+        cand, s = suggested_candidate(t, X, var_names, name=self.name)
+        fitted = cand.fit(t, X, var_names)
+        fitted.extra = {**(fitted.extra or {}), "suggestion": s.to_dict()}
+        return fitted
+
+
+CANDIDATES["SINDy-suggested"] = SuggestedSindyCandidate("SINDy-suggested")
+
+
 def estimate_seconds(model_name, n_vars):
     """
     Rough wall-clock time of ONE fit+score run, for progress estimates in

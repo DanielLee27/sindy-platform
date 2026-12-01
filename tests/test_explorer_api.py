@@ -133,3 +133,14 @@ def test_recommend_returns_reasons_for_every_method():
 def test_recommend_rejects_unknown_system():
     r = client.post("/api/explorer/recommend", json={"data": {"kind": "demo", "system": "Nope"}})
     assert r.status_code == 422
+
+
+def test_suggested_model_chooses_its_own_settings_and_says_so():
+    r = _fit(model="SINDy (suggested)", data={"kind": "demo", "system": "Lorenz"},
+             deriv_method="finite_difference")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert any(n.startswith("Settings chosen from the data") for n in body["notes"])
+    assert body["score"] > 0.9
+    terms = {lib for lib, row in zip(body["library"], np.asarray(body["coefficients"]).T) if np.any(row)}
+    assert {"x", "y", "x z", "x y", "z"} <= terms

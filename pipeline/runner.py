@@ -46,6 +46,10 @@ def run_pipeline(t, X, var_names, model_name="SINDy (STLSQ)", model_params=None,
     X_dot = estimate_derivatives(X, t, method=deriv_method)
 
     fit = spec.fn(X, t, X_dot=X_dot, feature_names=list(var_names), **params)
+    # A model may differentiate the data its own way (SINDy (suggested));
+    # then score and report against the derivatives it actually used.
+    X_dot = fit.pop("X_dot", X_dot)
+    notes += fit.pop("notes", [])
 
     # Re-score against the same X_dot the model was fit on. Without x_dot,
     # PySINDy re-differentiates the raw data, so on noisy data the R² mostly
