@@ -65,3 +65,13 @@ def test_unknown_library_raises():
     d = make_dataset("Van der Pol", n_samples=500)
     with pytest.raises(ValueError, match="Unknown library"):
         SindyCandidate("bad", library="wavelet").fit(d.t_train, d.X_train, d.var_names)
+
+
+@pytest.mark.parametrize("system", ["Lorenz", "Pendulum"])
+def test_suggested_candidate_recovers_clean_systems_and_keeps_its_reasons(system):
+    d = make_dataset(system, noise=0.0)
+    m = CANDIDATES["SINDy-suggested"].fit(d.t_train, d.X_train, d.var_names)
+    for v in d.var_names:
+        assert set(m.coefficients[v]) == set(d.true_coefficients[v]), f"d{v}/dt"
+    s = m.extra["suggestion"]
+    assert s["config"] and all(c["reason"] for c in s["choices"])

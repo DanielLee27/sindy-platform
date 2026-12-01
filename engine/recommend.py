@@ -229,7 +229,7 @@ def recommend(t, X, var_names=None, available=None) -> Recommendation:
 
     s = suggest_library(t, X, var_names)
     f = _facts(s)
-    names = available or ["SINDy-suggested", *CANDIDATES]
+    names = list(available or dict.fromkeys(["SINDy-suggested", *CANDIDATES]))
     if "PySR" not in names and available is None:
         names.append("PySR")
 
