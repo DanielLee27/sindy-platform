@@ -3,7 +3,7 @@ import pysindy as ps
 
 
 def run_sindy(X, t, X_dot=None, feature_names=None, threshold=0.1, alpha=0.05, degree=2,
-              library=None):
+              library=None, optimizer=None):
     """
     Run SINDy on scaled data and return recovered equations + model object.
 
@@ -17,6 +17,7 @@ def run_sindy(X, t, X_dot=None, feature_names=None, threshold=0.1, alpha=0.05, d
       degree        — max polynomial degree of the library (Van der Pol needs 3)
       library       — a PySINDy feature library; if None, a polynomial
                       library of `degree` is used (the original behaviour)
+      optimizer     — a PySINDy optimizer; if None, STLSQ(threshold, alpha)
 
     Returns: dict with model, equations, and score
     """
@@ -28,7 +29,8 @@ def run_sindy(X, t, X_dot=None, feature_names=None, threshold=0.1, alpha=0.05, d
         library = ps.PolynomialLibrary(degree=degree)
 
     # Optimizer: STLSQ (standard SINDy sparse regression)
-    optimizer = ps.STLSQ(threshold=threshold, alpha=alpha)
+    if optimizer is None:
+        optimizer = ps.STLSQ(threshold=threshold, alpha=alpha)
 
     model = ps.SINDy(
         feature_library=library,
