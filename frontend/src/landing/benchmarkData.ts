@@ -1,0 +1,97 @@
+// Generated from results/runs.sqlite on 2026-12-01: 176 runs. Do not edit by hand; regenerate with a read-only
+// query: SELECT system, model_name, spec_json->noise, term_f1, reconstruction_error FROM runs WHERE status='ok',
+// grouped by (system, model_name, noise) and averaged over seeds/datasets. termF1 = mean(term_f1);
+// fitAccuracy = mean(max(0, 1 - reconstruction_error)). Numbers rounded to 3 decimals.
+
+export type ScoreKey = 'termF1' | 'fitAccuracy'
+
+export const SCORES: { key: ScoreKey; label: string; help: string; higherIsBetter: boolean; min: number; max: number }[] = [
+  {
+    key: 'termF1',
+    label: 'Right terms found',
+    help: 'How closely the discovered equation uses the same building blocks as the true one: 1 means exactly the right terms, nothing missing and nothing extra.',
+    higherIsBetter: true,
+    min: 0,
+    max: 1,
+  },
+  {
+    key: 'fitAccuracy',
+    label: 'How well the equations match the data',
+    help: 'How closely the discovered equations predict the rate of change at each measured point: 1 means a perfect match, 0 means no better than guessing zero.',
+    higherIsBetter: true,
+    min: 0,
+    max: 1,
+  },
+]
+
+export const MODELS: { name: string; family: string; blurb: string }[] = [
+  { name: "SINDy-poly", family: "SINDy", blurb: "Picks the fewest terms from a fixed menu of polynomials (x, y, x², xy, ...)." },
+  { name: "SINDy-trig", family: "SINDy", blurb: "Picks the fewest terms from a fixed menu of sines and cosines." },
+  { name: "SINDy-poly+trig", family: "SINDy", blurb: "Picks the fewest terms from a combined menu of polynomials and sines/cosines." },
+  { name: "PySR", family: "PySR", blurb: "Evolves equations by trial and error, free to combine any building blocks it likes." },
+]
+
+export const BENCH: { system: string; model: string; noise: number; n: number; scores: Record<ScoreKey, number | null> }[] = [
+  { system: "Lorenz", model: "PySR", noise: 0.0, n: 2, scores: { termF1: 0.551, fitAccuracy: 0.995 } },
+  { system: "Lorenz", model: "PySR", noise: 0.01, n: 4, scores: { termF1: 0.923, fitAccuracy: 0.962 } },
+  { system: "Lorenz", model: "PySR", noise: 0.05, n: 4, scores: { termF1: 0.923, fitAccuracy: 0.961 } },
+  { system: "Lorenz", model: "SINDy-poly", noise: 0.0, n: 2, scores: { termF1: 1.0, fitAccuracy: 0.997 } },
+  { system: "Lorenz", model: "SINDy-poly", noise: 0.01, n: 4, scores: { termF1: 1.0, fitAccuracy: 0.996 } },
+  { system: "Lorenz", model: "SINDy-poly", noise: 0.05, n: 4, scores: { termF1: 0.885, fitAccuracy: 0.98 } },
+  { system: "Lorenz", model: "SINDy-poly+trig", noise: 0.0, n: 1, scores: { termF1: 1.0, fitAccuracy: 0.997 } },
+  { system: "Lorenz", model: "SINDy-poly+trig", noise: 0.01, n: 3, scores: { termF1: 0.919, fitAccuracy: 0.996 } },
+  { system: "Lorenz", model: "SINDy-poly+trig", noise: 0.05, n: 3, scores: { termF1: 0.483, fitAccuracy: 0.975 } },
+  { system: "Lorenz", model: "SINDy-trig", noise: 0.0, n: 2, scores: { termF1: 0.0, fitAccuracy: 0.003 } },
+  { system: "Lorenz", model: "SINDy-trig", noise: 0.01, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.003 } },
+  { system: "Lorenz", model: "SINDy-trig", noise: 0.05, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.002 } },
+  { system: "Lotka-Volterra", model: "PySR", noise: 0.0, n: 2, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Lotka-Volterra", model: "PySR", noise: 0.01, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.71 } },
+  { system: "Lotka-Volterra", model: "PySR", noise: 0.05, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.48 } },
+  { system: "Lotka-Volterra", model: "SINDy-poly", noise: 0.0, n: 2, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Lotka-Volterra", model: "SINDy-poly", noise: 0.01, n: 4, scores: { termF1: 0.875, fitAccuracy: 0.967 } },
+  { system: "Lotka-Volterra", model: "SINDy-poly", noise: 0.05, n: 4, scores: { termF1: 0.661, fitAccuracy: 0.945 } },
+  { system: "Lotka-Volterra", model: "SINDy-poly+trig", noise: 0.0, n: 1, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Lotka-Volterra", model: "SINDy-poly+trig", noise: 0.01, n: 3, scores: { termF1: 0.657, fitAccuracy: 0.998 } },
+  { system: "Lotka-Volterra", model: "SINDy-poly+trig", noise: 0.05, n: 3, scores: { termF1: 0.291, fitAccuracy: 0.937 } },
+  { system: "Lotka-Volterra", model: "SINDy-trig", noise: 0.0, n: 2, scores: { termF1: 0.0, fitAccuracy: 0.704 } },
+  { system: "Lotka-Volterra", model: "SINDy-trig", noise: 0.01, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.704 } },
+  { system: "Lotka-Volterra", model: "SINDy-trig", noise: 0.05, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.699 } },
+  { system: "Pendulum", model: "PySR", noise: 0.0, n: 1, scores: { termF1: 0.444, fitAccuracy: 1.0 } },
+  { system: "Pendulum", model: "PySR", noise: 0.01, n: 3, scores: { termF1: 0.29, fitAccuracy: 0.895 } },
+  { system: "Pendulum", model: "PySR", noise: 0.05, n: 3, scores: { termF1: 0.257, fitAccuracy: 0.672 } },
+  { system: "Pendulum", model: "SINDy-poly", noise: 0.0, n: 1, scores: { termF1: 0.571, fitAccuracy: 0.972 } },
+  { system: "Pendulum", model: "SINDy-poly", noise: 0.01, n: 3, scores: { termF1: 0.571, fitAccuracy: 0.972 } },
+  { system: "Pendulum", model: "SINDy-poly", noise: 0.05, n: 3, scores: { termF1: 0.571, fitAccuracy: 0.971 } },
+  { system: "Pendulum", model: "SINDy-poly+trig", noise: 0.0, n: 1, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Pendulum", model: "SINDy-poly+trig", noise: 0.01, n: 3, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Pendulum", model: "SINDy-poly+trig", noise: 0.05, n: 3, scores: { termF1: 0.933, fitAccuracy: 0.965 } },
+  { system: "Pendulum", model: "SINDy-trig", noise: 0.0, n: 1, scores: { termF1: 0.182, fitAccuracy: 0.733 } },
+  { system: "Pendulum", model: "SINDy-trig", noise: 0.01, n: 3, scores: { termF1: 0.182, fitAccuracy: 0.733 } },
+  { system: "Pendulum", model: "SINDy-trig", noise: 0.05, n: 3, scores: { termF1: 0.182, fitAccuracy: 0.733 } },
+  { system: "Rossler", model: "PySR", noise: 0.0, n: 2, scores: { termF1: 0.53, fitAccuracy: 1.0 } },
+  { system: "Rossler", model: "PySR", noise: 0.01, n: 4, scores: { termF1: 0.769, fitAccuracy: 0.774 } },
+  { system: "Rossler", model: "PySR", noise: 0.05, n: 4, scores: { termF1: 0.769, fitAccuracy: 0.773 } },
+  { system: "Rossler", model: "SINDy-poly", noise: 0.0, n: 2, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Rossler", model: "SINDy-poly", noise: 0.01, n: 4, scores: { termF1: 0.981, fitAccuracy: 0.992 } },
+  { system: "Rossler", model: "SINDy-poly", noise: 0.05, n: 4, scores: { termF1: 0.885, fitAccuracy: 0.934 } },
+  { system: "Rossler", model: "SINDy-poly+trig", noise: 0.0, n: 1, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Rossler", model: "SINDy-poly+trig", noise: 0.01, n: 3, scores: { termF1: 0.882, fitAccuracy: 0.983 } },
+  { system: "Rossler", model: "SINDy-poly+trig", noise: 0.05, n: 3, scores: { termF1: 0.648, fitAccuracy: 0.913 } },
+  { system: "Rossler", model: "SINDy-trig", noise: 0.0, n: 2, scores: { termF1: 0.0, fitAccuracy: 0.075 } },
+  { system: "Rossler", model: "SINDy-trig", noise: 0.01, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.075 } },
+  { system: "Rossler", model: "SINDy-trig", noise: 0.05, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.064 } },
+  { system: "Van der Pol", model: "PySR", noise: 0.0, n: 2, scores: { termF1: 0.889, fitAccuracy: 1.0 } },
+  { system: "Van der Pol", model: "PySR", noise: 0.01, n: 4, scores: { termF1: 0.8, fitAccuracy: 0.998 } },
+  { system: "Van der Pol", model: "PySR", noise: 0.05, n: 4, scores: { termF1: 0.7, fitAccuracy: 0.981 } },
+  { system: "Van der Pol", model: "SINDy-poly", noise: 0.0, n: 2, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Van der Pol", model: "SINDy-poly", noise: 0.01, n: 4, scores: { termF1: 1.0, fitAccuracy: 0.998 } },
+  { system: "Van der Pol", model: "SINDy-poly", noise: 0.05, n: 4, scores: { termF1: 1.0, fitAccuracy: 0.981 } },
+  { system: "Van der Pol", model: "SINDy-poly+trig", noise: 0.0, n: 1, scores: { termF1: 1.0, fitAccuracy: 1.0 } },
+  { system: "Van der Pol", model: "SINDy-poly+trig", noise: 0.01, n: 3, scores: { termF1: 0.889, fitAccuracy: 0.979 } },
+  { system: "Van der Pol", model: "SINDy-poly+trig", noise: 0.05, n: 3, scores: { termF1: 0.493, fitAccuracy: 0.92 } },
+  { system: "Van der Pol", model: "SINDy-trig", noise: 0.0, n: 2, scores: { termF1: 0.0, fitAccuracy: 0.672 } },
+  { system: "Van der Pol", model: "SINDy-trig", noise: 0.01, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.672 } },
+  { system: "Van der Pol", model: "SINDy-trig", noise: 0.05, n: 4, scores: { termF1: 0.0, fitAccuracy: 0.671 } },
+]
+
+export const TOTALS = { runs: 176, systems: 5, models: 4, batches: 3, firstRun: '2026-11-10', lastRun: '2026-11-11' }
