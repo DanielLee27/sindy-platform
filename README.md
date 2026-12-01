@@ -54,7 +54,10 @@ views, covering everything the Streamlit pages do:
   its own parameters, noise, duration and seed) or an uploaded CSV, then
   inspect the equations next to the truth, R² and sparsity, phase portraits,
   trajectories, a forward simulation of the recovered model, and the
-  coefficient matrix.
+  coefficient matrix. **Which method should I use?** gives rules-based
+  advice for the current data: every method ranked with reasons for and
+  against, and a SINDy library suggested for this data with a reason per
+  setting.
 - **Compare** (`#/compare`): pick one or more systems, noise levels and
   sampling intervals, the number of seeds and samples, and the models; the
   grid runs through the engine as a background job. Results show every score
@@ -91,9 +94,10 @@ Runs are appended to `results/runs.sqlite` (git-ignored).
 | Folder | What it holds |
 |---|---|
 | `pipeline/` | single-fit SINDy pipeline: data, preprocessing, models, plots, demo systems |
-| `engine/` | comparison engine: candidates, metrics, harness, benchmark generator, run store, CLI |
+| `engine/` | comparison engine: candidates (SINDy-poly/trig/poly+trig, SINDy-weak, SINDy-ensemble, PySR), metrics, harness, benchmark generator, run store, CLI; `suggest.py` (rules-based library suggester), `recommend.py` (rules-based model recommender), `stls.py` (normalized-column STLSQ) |
+| `docs/` | `suggester_validation.md`: how the suggester did on the benchmark systems, failures included |
 | `views/` | Streamlit pages (`app.py` is only the page router) |
 | `backend/` | FastAPI app: HTTP + JSON over the engine, no science of its own |
 | `frontend/` | React (Vite + TypeScript) app; `src/api.ts` is its only link to the backend |
-| `scripts/` | `gen_landing_benchmarks.py`: refreshes the front page's benchmark grid from the run store |
+| `scripts/` | `gen_landing_benchmarks.py` (front page benchmark grid), `validate_suggester.py` (regenerates `docs/suggester_validation.md`) |
 | `tests/` | pytest suite, including headless tests of every page |
