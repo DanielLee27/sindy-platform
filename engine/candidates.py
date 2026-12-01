@@ -53,13 +53,15 @@ class Candidate(ABC):
         return f"{type(self).__name__}({self.name!r}, {self.config})"
 
 
-def _build_library(kind, degree, n_frequencies):
+def _build_library(kind, degree, n_frequencies, include_interaction=True):
+    poly = lambda: ps.PolynomialLibrary(degree=degree,  # noqa: E731
+                                        include_interaction=include_interaction)
     if kind == "poly":
-        return ps.PolynomialLibrary(degree=degree)
+        return poly()
     if kind == "trig":
         return ps.FourierLibrary(n_frequencies=n_frequencies)
     if kind == "poly+trig":
-        return ps.PolynomialLibrary(degree=degree) + ps.FourierLibrary(n_frequencies=n_frequencies)
+        return poly() + ps.FourierLibrary(n_frequencies=n_frequencies)
     raise ValueError(f"Unknown library {kind!r}; use 'poly', 'trig' or 'poly+trig'.")
 
 
@@ -99,12 +101,15 @@ class SindyCandidate(Candidate):
                      the threshold in original units (engine/stls.py). Unlike
                      `scale`, this never changes the data or the coefficients'
                      units. OFF by default so existing candidates are unchanged.
+      include_interaction  cross terms (x*y) in the polynomial part. ON by
+                     default (the original behaviour); engine/suggest.py may
+                     turn it off when a fit without them is as good.
     """
     family = "SINDy"
 
     DEFAULTS = dict(library="poly", degree=3, n_frequencies=1, threshold=0.1,
                     alpha=0.05, deriv_method="finite_difference", scale=False,
-                    normalize=False)
+                    normalize=False, include_interaction=True)
 
     def __init__(self, name, **config):
         super().__init__(name, **{**self.DEFAULTS, **config})
@@ -116,7 +121,8 @@ class SindyCandidate(Candidate):
             X, scaler = scale_data(X)
             mu, sd = scaler.mean_, scaler.scale_
 
-        library = _build_library(c["library"], c["degree"], c["n_frequencies"])
+        library = _build_library(c["library"], c["degree"], c["n_frequencies"],
+                                 c["include_interaction"])
 
         # run_sindy prints progress; silence it inside benchmark loops
         with contextlib.redirect_stdout(io.StringIO()):
@@ -183,6 +189,37 @@ CANDIDATES = {
     "SINDy-poly+trig": SindyCandidate("SINDy-poly+trig", library="poly+trig", degree=3,
                                       n_frequencies=1, threshold=0.15, alpha=0.0),
 }
+
+# Noise-oriented SINDy variants (engine/candidates_extra.py). Same degree-3
+# polynomial library and STLSQ(threshold=0.15, alpha=0) as SINDy-poly, so the
+# way the regression problem is built is the only difference.
+#
+# SINDy-weak: integral (weak) form, so the data are never differentiated.
+# Expect it to win on NOISY data (>= ~5%), where finite differences amplify
+# the noise: at 5% noise (3 seeds) term F1 Lorenz 0.96 vs 0.89, Rossler 0.97
+# vs 0.87, and coefficient / vector-field errors 3-6x lower on Lorenz,
+# Rossler and Van der Pol. It ties on clean data and LOSES on noisy
+# Lotka-Volterra (F1 0.78 vs 0.83 at 1%, 0.56 vs 0.69 at 5%): averaging over
+# windows removes the noise that otherwise acts like a ridge on that
+# ill-conditioned library. Window settings (K=400 windows, p=4, half-width
+# 1% of the training duration, floor 10 samples) were chosen after a small
+# sweep on the demo systems at 1/5/10% noise (PySINDy's default half-width,
+# 5% of the duration, recovered worse at 5% noise than SINDy-poly).
+# Disclose this when reporting its results.
+# Cost: ~0.4 s per fit (K=400 window integrals); a full run stays ~1 s.
+#
+# SINDy-ensemble (E-SINDy): 40 bootstrap STLSQ fits, median coefficients,
+# terms kept if chosen by >= 60% of fits. Pick it for noisy or short data
+# when you need to know HOW SURE the model is about each term: the per-term
+# inclusion probabilities are in FittedModel.extra. Its recovered structure
+# is close to SINDy-poly's on average, not better (it fixes Lotka-Volterra at
+# 1% noise, F1 1.0 vs 0.83, but under-selects there and on the Pendulum's
+# Taylor terms at 5%); the uncertainty is the point. Defaults not tuned.
+# Cost: 40 least-squares fits, ~0.45 s per fit; a full run stays ~1 s.
+from engine.candidates_extra import EnsembleSindyCandidate, WeakSindyCandidate  # noqa: E402
+
+CANDIDATES["SINDy-weak"] = WeakSindyCandidate("SINDy-weak")
+CANDIDATES["SINDy-ensemble"] = EnsembleSindyCandidate("SINDy-ensemble")
 
 
 def estimate_seconds(model_name, n_vars):
