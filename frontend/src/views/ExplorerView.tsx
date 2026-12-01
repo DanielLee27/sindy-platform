@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { explorerApi, type ExplorerOptions, type FitResult } from '../api'
+import AdvicePanel from '../components/explorer/AdvicePanel'
 import CoefficientTable from '../components/explorer/CoefficientTable'
 import ExplorerSettings from '../components/explorer/ExplorerSettings'
 import type { PlotKind } from '../components/explorer/ExplorerPlots'
@@ -52,6 +53,8 @@ function Explorer({ opts, form, setForm }: {
 
   const { req, errors } = useMemo(() => buildRequest(opts, form), [opts, form])
   const key = useMemo(() => requestKey(req), [req])
+  // advice depends on the data only, not on the model settings
+  const dataKey = useMemo(() => (req ? requestKey({ ...req, model: '', model_params: {}, scale: false, deriv_method: 'finite_difference' }) : null), [req])
 
   useEffect(() => () => simAbort.current?.abort(), [])
 
@@ -177,6 +180,8 @@ function Explorer({ opts, form, setForm }: {
             </section>
           </>
         )}
+
+        <AdvicePanel data={req?.data ?? null} dataKey={dataKey} />
       </div>
     </div>
   )

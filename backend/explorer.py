@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.serialize import clean
+from engine.recommend import recommend
 from pipeline.loader import load_csv
 from pipeline.registry import MODELS
 from pipeline.runner import run_pipeline
@@ -70,6 +71,10 @@ class FitRequest(BaseModel):
     # systems; the fit itself is milliseconds). The UI asks without it first
     # to show equations at once, then again with it for the trajectory plot.
     simulate: bool = True
+
+
+class RecommendRequest(BaseModel):
+    data: Annotated[Union[DemoData, CsvData], Field(discriminator="kind")]
 
 
 class CsvPeek(BaseModel):
@@ -220,3 +225,24 @@ def fit(req: FitRequest):
         "simulated": req.simulate,
         "series": _thin(result["t"], result["X"], result["X_sim"]),
     })
+
+
+@router.post("/recommend")
+def recommend_methods(req: RecommendRequest):
+    """
+    Rules-based advice for this data: a suggested SINDy library (each setting
+    with its reason) and every comparison method ranked with reasons for and
+    against. Uses the data only, never the true equations.
+    """
+    t, X, var_names, _ = _load(req.data)
+    if X.ndim != 2:
+        X = X.reshape(-1, 1)
+    if len(X) < MIN_SAMPLES:
+        raise HTTPException(422, f"Need at least {MIN_SAMPLES} samples, got {len(X)}.")
+    if not np.all(np.isfinite(X)):
+        raise HTTPException(422, "The data contains non-finite values.")
+    try:
+        rec = recommend(t, X, var_names)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"Recommendation failed: {type(exc).__name__}: {exc}")
+    return clean(rec.to_dict())

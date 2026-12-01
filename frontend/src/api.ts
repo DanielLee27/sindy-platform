@@ -370,4 +370,34 @@ export const explorerApi = {
   peekCsv: (csv: string) => request<CsvPeek>('/explorer/csv', { method: 'POST', body: JSON.stringify({ csv }) }),
   fit: (body: FitRequest, signal?: AbortSignal) =>
     request<FitResult>('/explorer/fit', { method: 'POST', body: JSON.stringify(body), signal }),
+  recommend: (data: ExplorerData) =>
+    request<Recommendation>('/explorer/recommend', { method: 'POST', body: JSON.stringify({ data }) }),
+}
+
+/** engine/recommend.py: rules-based advice, every item with its reason. */
+export interface SuggestionChoice {
+  setting: string
+  value: unknown
+  reason: string
+  evidence: Record<string, unknown>
+}
+
+export interface MethodPick {
+  model: string
+  verdict: 'recommended' | 'worth trying' | 'not recommended' | 'not enough data' | 'unavailable'
+  points: number
+  reasons_for: string[]
+  reasons_against: string[]
+  config: Record<string, unknown> | null
+}
+
+export interface Recommendation {
+  summary: string
+  picks: MethodPick[]
+  suggestion: {
+    config: Record<string, unknown>
+    choices: SuggestionChoice[]
+    warnings: string[]
+    diagnostics: Record<string, number | boolean>
+  }
 }

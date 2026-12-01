@@ -117,3 +117,19 @@ def test_bad_requests_are_explained(body, message):
 
 def test_bad_csv_peek():
     assert client.post("/api/explorer/csv", json={"csv": "a,b\n"}).status_code == 422
+
+
+def test_recommend_returns_reasons_for_every_method():
+    r = client.post("/api/explorer/recommend",
+                    json={"data": {"kind": "demo", "system": "Van der Pol"}})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["summary"]
+    assert body["picks"][0]["model"] == "SINDy-suggested"
+    assert all(p["reasons_for"] or p["reasons_against"] for p in body["picks"])
+    assert all(c["reason"] for c in body["suggestion"]["choices"])
+
+
+def test_recommend_rejects_unknown_system():
+    r = client.post("/api/explorer/recommend", json={"data": {"kind": "demo", "system": "Nope"}})
+    assert r.status_code == 422
