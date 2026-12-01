@@ -45,8 +45,10 @@ npm run dev
 ```
 
 Then open **http://localhost:5173** (not :8000, which is only the API). The
-dev server forwards `/api` to port 8000. Three views, covering everything the
-Streamlit pages do:
+dev server forwards `/api` to port 8000. The app is called **videre**. Its
+front page (`#/`) shows what it does with a live in-browser SINDy fit, real
+benchmark results and the roadmap; it needs no backend. Behind it are three
+views, covering everything the Streamlit pages do:
 
 - **Explorer** (`#/explorer`): fit one SINDy model to a demo system (with
   its own parameters, noise, duration and seed) or an uploaded CSV, then
@@ -93,4 +95,5 @@ Runs are appended to `results/runs.sqlite` (git-ignored).
 | `views/` | Streamlit pages (`app.py` is only the page router) |
 | `backend/` | FastAPI app: HTTP + JSON over the engine, no science of its own |
 | `frontend/` | React (Vite + TypeScript) app; `src/api.ts` is its only link to the backend |
+| `scripts/` | `gen_landing_benchmarks.py`: refreshes the front page's benchmark grid from the run store |
 | `tests/` | pytest suite, including headless tests of every page |

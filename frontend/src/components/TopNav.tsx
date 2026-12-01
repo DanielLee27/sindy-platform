@@ -8,9 +8,9 @@ export default function TopNav({ apiOk, route }: { apiOk: boolean | null; route:
   )
   return (
     <header className="topnav">
-      <a className="brand" href="#/compare">
+      <a className="brand" href="#/">
         <img src="/favicon.svg" alt="" className="brand-mark" />
-        SINDy Platform
+        <span className="brand-word">videre</span>
       </a>
       <nav className="nav-links">
         {link('explorer', 'Explorer')}

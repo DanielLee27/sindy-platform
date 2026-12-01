@@ -1,15 +1,24 @@
 import { useEffect, useState } from 'react'
 import { api, type Options } from './api'
 import TopNav from './components/TopNav'
-import { useRoute } from './route'
+import { useRoute, type Route } from './route'
 import ComparisonView from './views/ComparisonView'
 import ExplorerView from './views/ExplorerView'
 import HistoryView from './views/HistoryView'
+import Landing from './landing/Landing'
 
 const TITLES = { explorer: 'Explorer', compare: 'Model comparison', history: 'Run history' }
 
 export default function App() {
   const route = useRoute()
+  useEffect(() => { window.scrollTo(0, 0) }, [route.view])
+  // The front page is static (it runs its own small fits in the browser), so it
+  // needs neither the backend nor the tool shell.
+  if (route.view === 'home') return <Landing />
+  return <Tools route={route} />
+}
+
+function Tools({ route }: { route: Route }) {
   const [options, setOptions] = useState<Options | null>(null)
   const [apiOk, setApiOk] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -20,7 +29,7 @@ export default function App() {
       .catch((e: Error) => { setApiOk(false); setError(e.message) })
   }, [])
 
-  useEffect(() => { document.title = `${TITLES[route.view]} · SINDy Platform` }, [route.view])
+  useEffect(() => { document.title = `${TITLES[route.view as keyof typeof TITLES]} | videre` }, [route.view])
 
   return (
     <div className="app">
@@ -28,7 +37,7 @@ export default function App() {
       <main className="page">
         <div className="page-head">
           <span className="breadcrumb">{route.view === 'explorer' ? 'Single fit' : 'Engine'}</span>
-          <h1>{TITLES[route.view]}</h1>
+          <h1>{TITLES[route.view as keyof typeof TITLES]}</h1>
         </div>
         {options && route.view === 'compare' && (
           // key: opening another batch from History remounts with fresh state
