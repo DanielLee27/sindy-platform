@@ -26,6 +26,13 @@ def feature_columns(labels):
     return [c for c in labels.columns if c.startswith(("f_", "sg_"))]
 
 
+def feature_matrix(df, cols):
+    """Signed log of each feature: condition numbers reach 1e40, beyond the
+    forest's float32; the transform is monotone so tree splits are unchanged."""
+    X = df[cols].astype(float).replace([np.inf, -np.inf], np.nan)
+    return np.sign(X) * np.log10(1 + X.abs())
+
+
 def make_classifier():
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.impute import SimpleImputer
@@ -49,7 +56,7 @@ def training_rows(labels, drop_nothing_works=True):
 
 def leave_one_system_out(labels, make=make_classifier):
     """Out-of-system predictions for every row of `labels` (training_rows)."""
-    X = labels[feature_columns(labels)].astype(float).replace([np.inf, -np.inf], np.nan)
+    X = feature_matrix(labels, feature_columns(labels))
     X = X.loc[:, X.notna().any()]           # all-NaN columns can't be imputed
     y = labels["winner"].to_numpy()
     groups = labels["system"].to_numpy()
@@ -127,7 +134,7 @@ def fit_final(labels, path=None):
     """Train on ALL usable rows (after evaluation) and optionally save it."""
     rows = training_rows(labels)
     cols = feature_columns(rows)
-    X = rows[cols].astype(float).replace([np.inf, -np.inf], np.nan)
+    X = feature_matrix(rows, cols)
     cols = [c for c in cols if X[c].notna().any()]
     clf = make_classifier().fit(X[cols], rows["winner"])
     bundle = {"model": clf, "features": cols, "classes": list(clf.classes_)}
