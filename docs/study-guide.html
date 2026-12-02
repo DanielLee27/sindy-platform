@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>videre Study Guide</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --ink: #1d2433; --soft: #5a6375; --rule: #dcd8ce;
+    --code-bg: #f1eee6; --accent: #1f4fbf; --note-bg: #eef3ff; --warn-bg: #fff4e0; --warn: #9a5b00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161f; --ink: #e6e9f0; --soft: #9aa3b5; --rule: #2c3445;
+      --code-bg: #1b2130; --accent: #8fb0ff; --note-bg: #18233d; --warn-bg: #33270f; --warn: #f0b860;
+    }
+  }
+  @media print {
+    :root {
+      --bg: #ffffff; --ink: #1d2433; --soft: #5a6375; --rule: #dcd8ce;
+      --code-bg: #f4f2ec; --accent: #1f4fbf; --note-bg: #eef3ff; --warn-bg: #fff4e0; --warn: #9a5b00;
+    }
+    body { font-size: 11.5pt; }
+    main { max-width: none; padding: 0; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    pre, table, .note, .warn, details { break-inside: avoid; }
+    h2, h3 { break-after: avoid; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.65 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.1rem 6rem; }
+  h1, h2, h3, nav, table, .tag { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .4rem; }
+  h2 { font-size: 1.5rem; margin: 3.2rem 0 .6rem; padding-top: 1.2rem; border-top: 2px solid var(--rule); }
+  h3 { font-size: 1.08rem; margin: 1.9rem 0 .4rem; }
+  p, ul, ol { margin: .7rem 0; }
+  li { margin: .25rem 0; }
+  a { color: var(--accent); }
+  .lead { color: var(--soft); font-size: 1.08rem; }
+  code { font: .88em/1.5 Consolas, "Cascadia Mono", Menlo, monospace; background: var(--code-bg);
+         padding: .08em .3em; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto;
+        border-left: 3px solid var(--accent); margin: 1rem 0; }
+  pre code { background: none; padding: 0; font-size: .82rem; }
+  .file { font: 600 .78rem "Segoe UI", system-ui, sans-serif; color: var(--soft); margin: 1.2rem 0 -.7rem;
+          letter-spacing: .03em; }
+  .eq { font: 1.05rem/1.9 "Cambria Math", Cambria, Georgia, serif; text-align: center; margin: 1rem 0;
+        overflow-x: auto; white-space: nowrap; }
+  .note, .warn { padding: .7rem 1rem; border-radius: 6px; margin: 1.1rem 0; }
+  .note { background: var(--note-bg); }
+  .warn { background: var(--warn-bg); }
+  .warn strong { color: var(--warn); }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 1rem 0; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  nav { background: var(--code-bg); border-radius: 6px; padding: 1rem 1.2rem; font-size: .93rem; }
+  nav ol { margin: 0; padding-left: 1.4rem; columns: 2; column-gap: 2rem; }
+  @media (max-width: 34rem) { nav ol { columns: 1; } }
+  dl dt { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 600; margin-top: .7rem; }
+  dl dd { margin: 0 0 0 1rem; }
+  details { margin: .5rem 0; }
+  summary { cursor: pointer; font-family: "Segoe UI", system-ui, sans-serif; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>videre Study Guide</h1>
+<p class="lead">Everything in this project, explained from the ground up: the ideas first, then the actual code
+line by line. Written for someone who knows differential equations well and is still getting comfortable with code.</p>
+
+<div class="warn"><strong>Keep in mind while reading.</strong> Every score in this project is measured on
+<em>simulated</em> systems whose true equations are known. That is what makes scoring possible. On a real uploaded
+CSV there is no answer key, so the app can fit and advise but cannot tell you the equations are right.</div>
+
+<nav>
+<ol>
+  <li><a href="#big">The big picture</a></li>
+  <li><a href="#python">The Python you need</a></li>
+  <li><a href="#sindy">SINDy: the idea</a></li>
+  <li><a href="#deriv">Estimating derivatives</a></li>
+  <li><a href="#fit">One fit, start to finish</a></li>
+  <li><a href="#stlsq">STLSQ and the thesis variant</a></li>
+  <li><a href="#terms">Equations as data</a></li>
+  <li><a href="#bench">Benchmark datasets</a></li>
+  <li><a href="#cand">One interface for every model</a></li>
+  <li><a href="#weak">Weak-form and ensemble SINDy</a></li>
+  <li><a href="#score">Scoring</a></li>
+  <li><a href="#harness">The harness and the run store</a></li>
+  <li><a href="#suggest">The library suggester</a></li>
+  <li><a href="#rules">The rules recommender</a></li>
+  <li><a href="#learned">The learned recommender</a></li>
+  <li><a href="#backend">The backend (FastAPI)</a></li>
+  <li><a href="#frontend">The frontend (React)</a></li>
+  <li><a href="#glossary">Glossary</a></li>
+  <li><a href="#check">Self-check questions</a></li>
+</ol>
+</nav>
+
+<!-- ====================================================================== -->
+<h2 id="big">1. The big picture</h2>
+
+<p>videre (Latin, "to see") takes measurements of something that changes over time, such as a pendulum's angle or
+two interacting populations, and tries to recover the <strong>differential equations</strong> that produced them.
+The answer is a formula you can read, like</p>
+
+<div class="eq">dx/dt = −10 x + 10 y</div>
+
+<p>The method is <strong>SINDy</strong> (Sparse Identification of Nonlinear Dynamics). The project does three
+things with it:</p>
+<ol>
+  <li><strong>Fit</strong> one model to one dataset and show the result (the Explorer).</li>
+  <li><strong>Compare</strong> several methods on many datasets with known answers, scored the same way (Compare
+  and History).</li>
+  <li><strong>Advise</strong>: look at a dataset and say which method and settings to use (the suggester and the
+  two recommenders).</li>
+</ol>
+
+<p>The code is in four folders. Each row is one layer:</p>
+
+<div class="scroll"><table>
+<tr><th>Layer</th><th>Folder</th><th>What it does</th></tr>
+<tr><td>Single fit</td><td><code>pipeline/</code></td><td>The original code: load data, estimate derivatives, run one PySINDy fit, simulate the result. The Explorer uses it.</td></tr>
+<tr><td>Comparison engine</td><td><code>engine/</code></td><td>The science: datasets with known equations, all the models behind one interface, scoring, the run log, the suggester and recommenders.</td></tr>
+<tr><td>Server</td><td><code>backend/</code></td><td>A FastAPI web server. It checks requests and calls the two layers above. It does no science of its own.</td></tr>
+<tr><td>Web page</td><td><code>frontend/src/</code></td><td>The React app you see in the browser.</td></tr>
+<tr><td>Tests</td><td><code>tests/</code></td><td>One pytest file per module.</td></tr>
+<tr><td>Tools</td><td><code>scripts/</code></td><td>One-off scripts: build training data, train the recommender, validate the suggester.</td></tr>
+</table></div>
+
+<h3>The files of the engine, in the order data flows through them</h3>
+<div class="scroll"><table>
+<tr><th>Step</th><th>File</th><th>What comes out</th></tr>
+<tr><td>Known systems</td><td><code>pipeline/systems.py</code>, <code>engine/zoo.py</code></td><td>5 demo systems and 61 training systems, each with its true equations</td></tr>
+<tr><td>A dataset</td><td><code>engine/benchmarks.py</code></td><td>A noisy trajectory, the clean one, and the answer key</td></tr>
+<tr><td>Measurements of the data</td><td><code>engine/features.py</code></td><td>Estimated noise, samples per period, and so on, from the data alone</td></tr>
+<tr><td>The models</td><td><code>engine/candidates*.py</code>, <code>engine/stls.py</code></td><td>A fitted model: a function x → dx/dt plus its coefficients</td></tr>
+<tr><td>Scores</td><td><code>engine/metrics.py</code></td><td>Numbers: term F1, coefficient error, forecast error, stability</td></tr>
+<tr><td>Fit and score</td><td><code>engine/harness.py</code></td><td>One record per (model, dataset)</td></tr>
+<tr><td>The log</td><td><code>engine/store.py</code></td><td>Every record saved in <code>results/runs.sqlite</code></td></tr>
+<tr><td>Advice from rules</td><td><code>engine/suggest.py</code>, <code>engine/recommend.py</code></td><td>Suggested SINDy settings; a ranking of methods with reasons</td></tr>
+<tr><td>Advice from data</td><td><code>engine/training.py</code>, <code>labels.py</code>, <code>learned.py</code></td><td>A classifier that predicts which method wins</td></tr>
+</table></div>
+
+<h3>What happens when you press "Fit" in the Explorer</h3>
+<ol>
+  <li>React gathers the form into a JSON request and sends it to <code>POST /api/explorer/fit</code>.</li>
+  <li>FastAPI receives it in <code>backend/explorer.py</code> and checks the types and ranges.</li>
+  <li>The request is turned into arrays: a demo system is simulated, or a CSV is parsed.</li>
+  <li><code>pipeline/runner.py: run_pipeline()</code> estimates derivatives, fits, scores and simulates.</li>
+  <li>The result is converted to JSON and sent back; React draws the equations and plots.</li>
+</ol>
+
+<h3>What happens when you press "Run" in Compare</h3>
+<ol>
+  <li><code>POST /api/comparisons</code> reaches <code>backend/main.py</code>.</li>
+  <li><code>backend/jobs.py</code> starts a <strong>separate process</strong>:
+  <code>python -m engine.run_benchmark --batch-id &lt;id&gt; ...</code></li>
+  <li>That process builds the datasets and, for every (model, dataset) pair, calls
+  <code>engine/harness.py: evaluate()</code>, which writes one row to the SQLite file.</li>
+  <li>The browser asks <code>GET /api/comparisons/&lt;id&gt;</code> every so often; the server reads the file and
+  reports progress.</li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="python">2. The Python you need to read this code</h2>
+
+<p>Four kinds of object carry almost all the data. If you recognise them, the code reads much more easily.</p>
+
+<dl>
+<dt>NumPy array (<code>np.ndarray</code>)</dt>
+<dd>A grid of numbers. Its <em>shape</em> says how big. Here <code>X</code> is nearly always shaped
+<code>[n, n_vars]</code>: n time points (rows), one column per state variable. Arithmetic acts on every element at
+once: <code>X * 2</code> doubles all of them, with no loop.</dd>
+<dt>Dictionary (<code>dict</code>)</dt>
+<dd>A lookup table from keys to values. Equations are stored as nested dictionaries:
+<code>{'x': {'x': -10.0, 'y': 10.0}}</code> means dx/dt = −10x + 10y.</dd>
+<dt>pandas DataFrame (<code>pd.DataFrame</code>)</dt>
+<dd>A table with named columns, like a spreadsheet. <code>df["coef_error"]</code> picks a column.
+<code>df[df["noise"] &gt; 0]</code> keeps the rows where the condition is true. Used for run results.</dd>
+<dt>Class</dt>
+<dd>A bundle of data plus the functions that work on it. <code>store = RunStore()</code> creates one;
+<code>store.log(record)</code> calls a function belonging to it. Inside the class, <code>self</code> means "this
+particular object".</dd>
+</dl>
+
+<h3>Syntax that appears often</h3>
+<div class="scroll"><table>
+<tr><th>You see</th><th>It means</th></tr>
+<tr><td><code>X[:, 0]</code></td><td>All rows, column 0: the whole time series of the first variable.</td></tr>
+<tr><td><code>X[..., i]</code></td><td>Component <code>i</code> along the last axis, whatever the other dimensions are. Works for one state or many.</td></tr>
+<tr><td><code>axis=0</code></td><td>"Down the rows", i.e. along time, separately for each column.</td></tr>
+<tr><td><code>x[mask]</code></td><td>With <code>mask</code> an array of True/False: keep only the entries where it is True.</td></tr>
+<tr><td><code>~a</code>, <code>a &amp; b</code>, <code>a | b</code></td><td>Not, and, or, element by element on True/False arrays.</td></tr>
+<tr><td><code>[f(v) for v in items]</code></td><td>A list built by looping, written in one line.</td></tr>
+<tr><td><code>{k: v for ...}</code></td><td>A dictionary built the same way.</td></tr>
+<tr><td><code>{**a, **b}</code></td><td>Merge two dictionaries; <code>b</code> wins where both have a key.</td></tr>
+<tr><td><code>f"{x:.3f}"</code></td><td>A string with the value of <code>x</code> inserted, 3 decimals.</td></tr>
+<tr><td><code>a @ b</code></td><td>Matrix product.</td></tr>
+<tr><td><code>lambda x: x + 1</code></td><td>A small function with no name.</td></tr>
+<tr><td><code>with something:</code></td><td>Run the indented block, and guarantee clean-up afterwards even on error.</td></tr>
+<tr><td><code>@dataclass</code></td><td>Written above a class: Python generates the constructor from the listed fields.</td></tr>
+<tr><td><code>if __name__ == "__main__":</code></td><td>"Only run this part when the file is started directly", e.g. with <code>python -m engine.run_benchmark</code>.</td></tr>
+</table></div>
+
+<!-- ====================================================================== -->
+<h2 id="sindy">3. SINDy: the idea</h2>
+
+<p>You measure a state x(t) at many times: for the Lorenz system, three numbers (x, y, z) at each of 5000 time
+points. You assume its rate of change is a combination of a few simple functions of the state:</p>
+
+<div class="eq">Ẋ = Θ(X) · Ξ</div>
+
+<ul>
+  <li><strong>Ẋ</strong>: the derivatives, one row per time point, one column per variable.</li>
+  <li><strong>Θ(X)</strong>, the <strong>library</strong>: one column per candidate function evaluated at every time
+  point (1, x, y, z, x², xy, xz, …).</li>
+  <li><strong>Ξ</strong>, the <strong>coefficients</strong>: which library functions appear in each equation, and
+  how strongly.</li>
+</ul>
+
+<p>This is linear regression. The unknown Ξ enters linearly even though the library functions are nonlinear in x.
+What makes it SINDy is one extra demand: Ξ must be <strong>sparse</strong>, meaning most entries are exactly zero.
+Lorenz uses 7 terms out of the 60 that a degree-3 library in three variables offers. Sparsity is what makes the
+answer readable, and it matches how physical laws usually look.</p>
+
+<p>Four steps:</p>
+<ol>
+  <li>Estimate Ẋ from the data (section 4).</li>
+  <li>Build Θ(X).</li>
+  <li>Solve Ẋ ≈ Θ(X) Ξ with a sparse regression, here <strong>STLSQ</strong> (section 6).</li>
+  <li>Read the equations off the nonzero entries of Ξ.</li>
+</ol>
+
+<h3>The variants this project compares</h3>
+<div class="scroll"><table>
+<tr><th>Method</th><th>Idea</th><th>When it wins</th></tr>
+<tr><td><strong>SINDy-poly</strong></td><td>Polynomial library up to degree 3, finite-difference derivatives, fixed threshold 0.15.</td><td>The fixed reference. Good on clean polynomial systems.</td></tr>
+<tr><td><strong>SINDy-trig, poly+trig</strong></td><td>A library with sin and cos terms, alone or added to the polynomials.</td><td>Systems with angles (pendulum).</td></tr>
+<tr><td><strong>SINDy-weak</strong></td><td>Never differentiates the data; integrates against smooth test functions instead.</td><td>Noisy data, and often clean data too.</td></tr>
+<tr><td><strong>SINDy-ensemble</strong></td><td>40 fits on resampled rows; keep terms chosen in at least 60% of them.</td><td>Gives a confidence for each term.</td></tr>
+<tr><td><strong>SINDy-suggested</strong></td><td>Library, degree, threshold and derivative method chosen per dataset by rules.</td><td>A wide range of data.</td></tr>
+<tr><td><strong>PySR</strong></td><td>Symbolic regression: a genetic search over formulas, with no fixed library.</td><td>Clean data whose true terms are in no library. Slow (about a minute per variable).</td></tr>
+</table></div>
+
+<!-- ====================================================================== -->
+<h2 id="deriv">4. Estimating derivatives</h2>
+
+<p>SINDy needs dx/dt, and the data only gives x. This is where noise does its damage.</p>
+
+<div class="file">pipeline/preprocess.py</div>
+<pre><code>def estimate_derivatives(X, t, method='finite_difference'):
+    if method == 'finite_difference':
+        dt = np.mean(np.diff(t))
+        X_dot = np.gradient(X, dt, axis=0)</code></pre>
+<ul>
+  <li><code>np.diff(t)</code> gives the gaps between consecutive times; <code>np.mean</code> averages them. The code
+  assumes evenly spaced samples.</li>
+  <li><code>np.gradient(X, dt, axis=0)</code> computes the <strong>central difference</strong> for every interior
+  row, and one-sided differences at the two ends:</li>
+</ul>
+<div class="eq">ẋ<sub>i</sub> ≈ (x<sub>i+1</sub> − x<sub>i−1</sub>) / (2 Δt)</div>
+<p>The weakness: if each x carries noise of size σ, the difference of two of them carries noise √2·σ, and dividing
+by 2Δt gives about 0.7 σ/Δt. With Δt = 0.01 the noise is amplified <strong>70 times</strong>. That one fact
+explains most of what goes wrong with SINDy on noisy data.</p>
+
+<pre><code>    elif method == 'smoothed_fd':
+        X_smooth = savgol_filter(X, window_length=11, polyorder=3, axis=0)
+        X_dot = np.gradient(X_smooth, dt, axis=0)</code></pre>
+<p>A <strong>Savitzky–Golay filter</strong> slides a window of 11 samples along the data, fits a cubic polynomial
+in each window by least squares, and replaces the middle point with the polynomial's value. It removes noise while
+keeping peaks sharp, better than a moving average. Then the same central difference runs on the smoothed data.</p>
+
+<div class="note">Weak-form SINDy (section 10) avoids the whole problem by never differentiating the data.</div>
+
+<!-- ====================================================================== -->
+<h2 id="fit">5. One fit, start to finish</h2>
+
+<h3>The fit itself</h3>
+<div class="file">pipeline/models.py</div>
+<pre><code>def run_sindy(X, t, X_dot=None, feature_names=None, threshold=0.1, alpha=0.05,
+              degree=2, library=None, optimizer=None):
+    if feature_names is None:
+        feature_names = [f"x{i}" for i in range(X.shape[1])]
+    if library is None:
+        library = ps.PolynomialLibrary(degree=degree)
+    if optimizer is None:
+        optimizer = ps.STLSQ(threshold=threshold, alpha=alpha)
+
+    model = ps.SINDy(feature_library=library, optimizer=optimizer)
+    model.fit(X, t=t, x_dot=X_dot, feature_names=feature_names)</code></pre>
+<ul>
+  <li><code>ps</code> is the <strong>PySINDy</strong> library, which does the numerical work.</li>
+  <li><code>X.shape[1]</code> is the number of columns. If no names are given, the variables are called
+  <code>x0, x1, …</code></li>
+  <li>The two <code>if ... is None</code> blocks are <strong>defaults with an override</strong>. A caller that
+  cares passes its own library and optimizer; a caller that does not gets a polynomial library and plain STLSQ.</li>
+  <li><code>ps.SINDy(...)</code> glues the parts together. <code>model.fit</code> builds Θ(X) from the library,
+  uses the <code>X_dot</code> we pass, and calls the optimizer to solve for Ξ.</li>
+</ul>
+<pre><code>    equations = model.equations(precision=3)
+    score = model.score(X, t=t)
+    return {"model": model, "equations": equations, "score": score,
+            "coefficients": model.coefficients(),
+            "feature_library_names": model.get_feature_names(), ...}</code></pre>
+<ul>
+  <li><code>coefficients()</code> is the Ξ matrix, shaped <code>[n_vars, n_terms]</code>.</li>
+  <li><code>get_feature_names()</code> gives the column names of the library: <code>'1', 'x', 'x y', 'z^2'</code>.</li>
+  <li><code>score</code> is R²: 1 means the model reproduces the derivatives exactly.</li>
+</ul>
+<div class="note">Those term names are the <strong>shared language</strong> of the whole project. The answer keys,
+the scores and the term evaluator all use the same strings, which is what allows a recovered equation to be
+compared with the truth term by term.</div>
+
+<h3>Around the fit</h3>
+<div class="file">pipeline/runner.py</div>
+<pre><code>spec = MODELS[model_name]
+params = {name: p.default for name, p in spec.params.items()}
+params.update(model_params or {})
+...
+X_dot = estimate_derivatives(X, t, method=deriv_method)
+
+fit = spec.fn(X, t, X_dot=X_dot, feature_names=list(var_names), **params)
+...
+if "model" in fit and hasattr(fit["model"], "score"):
+    fit["score"] = fit["model"].score(X, t=t, x_dot=X_dot)</code></pre>
+<ol>
+  <li><code>MODELS</code> is a dictionary in <code>pipeline/registry.py</code> listing every model the Explorer
+  offers. Looking a model up by name gives its fit function <code>spec.fn</code> and its settings.</li>
+  <li>The settings start at their defaults; <code>params.update(...)</code> overwrites the ones the user changed.
+  <code>model_params or {}</code> means "use an empty dictionary if none was given".</li>
+  <li>Derivatives are estimated once.</li>
+  <li><code>spec.fn(..., **params)</code> calls the fit function; <code>**params</code> unpacks the dictionary into
+  named arguments, as if you had typed <code>threshold=0.1, degree=3</code>.</li>
+  <li>The score is recomputed against <strong>the same derivatives the model was fitted on</strong>. Without that,
+  PySINDy would differentiate the raw data again, and on noisy data R² would mostly measure differentiation noise.</li>
+</ol>
+<p>After that the recovered model is integrated forward from the first data point, inside
+<code>_safe_simulate</code>. A badly identified model can blow up when integrated, so this helper catches the
+failure and returns a note for the user where a crash would otherwise happen.</p>
+
+<!-- ====================================================================== -->
+<h2 id="stlsq">6. STLSQ and the thesis variant</h2>
+
+<p><strong>Sequentially thresholded least squares</strong> is the sparse regression from Brunton, Proctor and Kutz
+(2016). For each state variable separately:</p>
+<ol>
+  <li>Start with every library column active.</li>
+  <li>Fit ordinary least squares on the active columns.</li>
+  <li>Drop every column whose coefficient is smaller in size than the <strong>threshold λ</strong>.</li>
+  <li>Repeat from 2 until nothing more is dropped.</li>
+</ol>
+<p>λ is the main setting. Too small and noise terms survive; too large and real terms are cut.</p>
+
+<h3>Ridge</h3>
+<p>Real implementations add a penalty α‖ξ‖² to the least-squares step (<strong>ridge regression</strong>). It
+steadies the solve when columns are nearly dependent, but it shrinks small true coefficients, sometimes under the
+threshold. The engine's models use α = 0 for that reason.</p>
+
+<h3>Why scaling matters (your thesis)</h3>
+<p>Library columns can differ in size by many orders of magnitude: on Lorenz, compare the column of ones with the
+column z⁶. Your follow-up thesis found two things:</p>
+<ul>
+  <li>Normalising the columns before the solve rescues recovery.</li>
+  <li>The threshold must still be applied <strong>in the data's original units</strong>. Thresholding the
+  normalised coefficients collapses under any noise.</li>
+</ul>
+<p>The class below is that second finding as code.</p>
+
+<h3>The code</h3>
+<div class="file">engine/stls.py</div>
+<pre><code>class NormalizedSTLSQ(ps.STLSQ):
+    def __init__(self, threshold=0.1, alpha=0.0, max_iter=20, **kw):
+        kw.pop("normalize_columns", None)
+        super().__init__(threshold=threshold, alpha=alpha, max_iter=max_iter,
+                         normalize_columns=True, **kw)</code></pre>
+<ul>
+  <li><code>class NormalizedSTLSQ(ps.STLSQ)</code>: this class <strong>inherits</strong> from PySINDy's STLSQ. It
+  gets everything the parent has and replaces only one method.</li>
+  <li><code>**kw</code> collects any extra named arguments into a dictionary. <code>kw.pop(...)</code> removes
+  <code>normalize_columns</code> if a caller passed it, because this class forces it to <code>True</code>.</li>
+  <li><code>super().__init__(...)</code> runs the parent's constructor. With <code>normalize_columns=True</code>,
+  PySINDy divides every library column by its length before the solve and converts back afterwards.</li>
+</ul>
+<pre><code>    def _reduce(self, x, y):
+        norms = np.linalg.norm(np.asarray(self.Theta_), axis=0)
+        norms[norms == 0] = 1.0</code></pre>
+<ul>
+  <li><code>x</code> arrives <strong>normalised</strong>: every column has length 1.</li>
+  <li><code>self.Theta_</code> is the raw library, so <code>norms</code> holds each column's original length.</li>
+  <li><code>norms[norms == 0] = 1.0</code> guards against dividing by zero for an all-zero column.</li>
+  <li>A coefficient c on a normalised column equals c / norm in data units. That conversion is the whole trick.</li>
+</ul>
+<pre><code>        for k in range(n_targets):            # one state variable at a time
+            ind = np.ones(n_feat, dtype=bool) #   start with every term active
+            for _ in range(self.max_iter):
+                c = np.zeros(n_feat)
+                if not ind.any():             # nothing left: answer is all zeros
+                    break
+                c[ind] = self._solve(x[:, ind], y[:, k])
+                keep = ind &amp; (np.abs(c / norms) &gt;= self.threshold)
+                if np.array_equal(keep, ind):  # nothing dropped: converged
+                    break
+                ind = keep</code></pre>
+<ol>
+  <li><code>ind</code> is a <strong>boolean mask</strong>: True where a term is still active.</li>
+  <li><code>x[:, ind]</code> is all rows and only the active columns. <code>c[ind] = ...</code> writes the solution
+  into the active positions; the rest stay 0.</li>
+  <li>The <code>keep</code> line is the one that matters. The threshold is compared with <code>c / norms</code>,
+  the coefficient in <strong>original units</strong>. PySINDy's own option compares <code>c</code> directly, which
+  is the variant your thesis found collapses under noise.</li>
+  <li><code>&amp;</code> keeps a term only if it was active <em>and</em> is large enough.</li>
+  <li>If <code>keep</code> equals <code>ind</code>, nothing was dropped, so the loop stops.</li>
+</ol>
+<pre><code>    def _solve(self, A, b):
+        if self.alpha &gt; 0:
+            n = A.shape[1]
+            return np.linalg.solve(A.T @ A + self.alpha * np.eye(n), A.T @ b)
+        return np.linalg.lstsq(A, b, rcond=None)[0]</code></pre>
+<ul>
+  <li>With ridge, this solves the <strong>normal equations</strong> (AᵀA + αI) c = Aᵀb. <code>np.eye(n)</code> is
+  the identity matrix.</li>
+  <li>Without ridge, <code>lstsq</code> uses a singular value decomposition, which is more accurate when A is close
+  to rank-deficient. It returns several things; <code>[0]</code> takes the solution.</li>
+</ul>
+
+<div class="note"><strong>The same algorithm appears four times in this project</strong>: PySINDy's own;
+<code>NormalizedSTLSQ</code> above; a fast version inside the suggester that solves with the small matrix AᵀA
+computed once; and one in TypeScript (<code>frontend/src/landing/sindy.ts</code>) that runs in the browser for the
+front page, using a Householder QR decomposition written by hand. Reading all four side by side is a good exercise.</div>
+
+<!-- ====================================================================== -->
+<h2 id="terms">7. Equations as data</h2>
+
+<p>The true equations of every system are stored as dictionaries, not as code:</p>
+<pre><code>{'x': {'x': -10.0, 'y': 10.0},
+ 'y': {'x': 28.0, 'y': -1.0, 'x z': -1.0},
+ 'z': {'z': -2.667, 'x y': 1.0}}</code></pre>
+<p>That is Lorenz. The outer keys are the variables; the inner keys are library term names. A fitted model reports
+its result in the same form, so comparing the two is comparing dictionaries.</p>
+
+<h3>Where the systems live</h3>
+<div class="file">pipeline/systems.py</div>
+<pre><code>@dataclass(frozen=True)
+class DemoSystem:
+    var_names: list[str]
+    generate: Callable            # generate(t_end, dt, noise_level, seed, **params) -&gt; (t, X)
+    true_coefficients: Callable   # true_coefficients(**params) -&gt; {var: {term: coef}}
+    params: dict                  # physical parameters and their defaults
+    x0: tuple                     # default initial condition
+    ...</code></pre>
+<ul>
+  <li><code>@dataclass</code> generates the constructor from the fields listed. <code>frozen=True</code> makes each
+  system unchangeable after creation, which suits constants.</li>
+  <li><code>Callable</code> means "a function". Each system carries a function that simulates it and a function
+  that returns its answer key for given parameters.</li>
+  <li>All five demo systems sit in one dictionary, <code>DEMO_SYSTEMS</code>. Everything else reads from it, so
+  there is exactly one definition of what "Lorenz" means.</li>
+</ul>
+
+<h3>Turning a term name into a function</h3>
+<p>To evaluate an equation stored as text, something must turn <code>'x y^2'</code> into arithmetic.</p>
+<div class="file">engine/terms.py</div>
+<pre><code>def term_function(term, var_names):
+    idx = {v: i for i, v in enumerate(var_names)}      # 'x'-&gt;0, 'y'-&gt;1, ...
+    ...
+    if _MONOMIAL.match(term):
+        factors = []
+        for f in term.split():                    # 'x y^2' -&gt; ['x', 'y^2']
+            var, _, p = f.partition("^")          # 'y^2'   -&gt; ('y', '^', '2')
+            factors.append((idx[var], int(p) if p else 1))
+        def mono(X):
+            out = 1.0
+            for i, p in factors:
+                out = out * X[..., i] ** p
+            return out
+        return mono</code></pre>
+<ol>
+  <li><code>idx</code> maps each variable name to its column number.</li>
+  <li><code>_MONOMIAL</code> is a <strong>regular expression</strong>, a pattern for text. It matches names with
+  optional powers separated by spaces.</li>
+  <li><code>term.split()</code> cuts the text at spaces. <code>partition("^")</code> cuts each piece at the
+  <code>^</code>, giving the variable and its power. <code>int(p) if p else 1</code>: no power written means 1.</li>
+  <li>The function <code>mono</code> is defined <em>inside</em> and returned. It is a <strong>closure</strong>: it
+  remembers <code>factors</code>. The text is parsed once, and calling <code>mono</code> afterwards is fast. That
+  matters because simulating a model calls it thousands of times.</li>
+  <li><code>X[..., i] ** p</code> is column <code>i</code> to the power <code>p</code>. The <code>...</code> lets
+  one function handle a single state or a whole table of states.</li>
+</ol>
+<p>The 61 training systems in <code>engine/zoo.py</code> are <em>simulated</em> through this same function, from
+their coefficient dictionaries. So the data and the answer key cannot disagree.</p>
+
+<!-- ====================================================================== -->
+<h2 id="bench">8. Benchmark datasets</h2>
+
+<p>A benchmark dataset is a trajectory of a known system with noise added. One call makes one:</p>
+
+<div class="file">engine/benchmarks.py</div>
+<pre><code>rng = np.random.default_rng(seed)
+sigma = noise * X_clean.std(axis=0)
+X = X_clean + rng.normal(size=X_clean.shape) * sigma</code></pre>
+<ul>
+  <li><code>default_rng(seed)</code> creates a random number generator. The same seed always gives the same
+  numbers, so every dataset is reproducible.</li>
+  <li><code>X_clean.std(axis=0)</code> is the standard deviation of each variable over time.</li>
+  <li>Noise is <strong>relative</strong>: <code>noise=0.05</code> adds Gaussian noise whose size is 5% of each
+  variable's own spread. So "5% noise" means the same thing on Lorenz (range ±20) as on Van der Pol (range ±2).</li>
+</ul>
+<pre><code>return Dataset(
+    ...
+    X=X,                     # noisy: what models get to see
+    X_clean=X_clean,         # noise-free: what scores are measured against
+    split=int(round(train_frac * n_samples)),
+    spec=spec,
+    true_coefficients=s.true_coefficients(**params),
+    features=measure_features(t, X),
+)</code></pre>
+<p>The first 80% of the samples is for fitting. The last 20% is held back to test forecasts.</p>
+
+<h3>Spec and features: an important separation</h3>
+<ul>
+  <li><strong>spec</strong>: how the data was <em>made</em> (true noise level, system name, seed). Known only for
+  synthetic data.</li>
+  <li><strong>features</strong>: what can be <em>measured</em> from the data alone.</li>
+</ul>
+<p>Anything that gives advice may use only features, because a real CSV has no spec.</p>
+
+<h3>Estimating noise without knowing it</h3>
+<div class="file">engine/features.py</div>
+<pre><code>resid = X - savgol_filter(X, window, poly, axis=0)
+h0 = savgol_coeffs(window, poly)[window // 2]
+sigma = resid.std(axis=0) / np.sqrt(1 - h0)
+return sigma / np.maximum(X.std(axis=0), 1e-12)</code></pre>
+<ol>
+  <li>Smooth the data and subtract: the residual is mostly noise.</li>
+  <li>The filter keeps part of the noise, so the residual is too small. For this filter the residual variance is
+  σ²(1 − h₀), where h₀ is the filter's centre weight. <code>window // 2</code> is integer division: the middle
+  index.</li>
+  <li>Divide that factor back out to get σ.</li>
+  <li>Divide by each variable's spread to make it relative. <code>np.maximum(..., 1e-12)</code> prevents division
+  by zero.</li>
+</ol>
+<div class="warn"><strong>A known limit.</strong> If the signal is sampled too coarsely, fast real motion also
+lands in the residual and reads as noise. Data alone cannot fully separate the two, so this number is read together
+with <code>samples_per_period</code>.</div>
+
+<!-- ====================================================================== -->
+<h2 id="cand">9. One interface for every model</h2>
+
+<p>This is the most important design decision in the engine. Polynomial SINDy, weak SINDy and PySR work very
+differently inside. To compare them fairly, each is wrapped so that it looks the same from outside.</p>
+
+<div class="file">engine/candidates.py</div>
+<pre><code>@dataclass
+class FittedModel:
+    rhs: Callable[[np.ndarray], np.ndarray]  # x -&gt; dx/dt
+    n_terms: int
+    symbolic: bool
+    equations: Optional[list[str]] = None
+    coefficients: Optional[dict] = None      # {var: {term: coef}}
+    extra: dict = field(default_factory=dict)
+
+class Candidate(ABC):
+    def __init__(self, name, **config):
+        self.name = name
+        self.config = config
+    @abstractmethod
+    def fit(self, t, X, var_names) -&gt; FittedModel: ...</code></pre>
+<ul>
+  <li><code>FittedModel</code> is what every model hands back. The essential field is <code>rhs</code>, the
+  right-hand side: a function that takes a state and returns dx/dt.</li>
+  <li><code>Optional[...] = None</code>: this field may be absent. PySR, for instance, has no coefficient table.</li>
+  <li><code>field(default_factory=dict)</code> gives every object its <em>own</em> empty dictionary. Writing
+  <code>extra: dict = {}</code> would make all objects share one, a classic Python bug.</li>
+  <li><code>ABC</code> with <code>@abstractmethod</code>: you cannot create a bare <code>Candidate</code>, and every
+  subclass <strong>must</strong> provide <code>fit</code>.</li>
+</ul>
+<p>The scoring code only ever calls <code>fit</code> and <code>rhs</code>. It never needs to know which model it is
+scoring. Adding a model means writing one class and adding one line here:</p>
+<pre><code>CANDIDATES = {
+    "SINDy-poly": SindyCandidate("SINDy-poly", library="poly", degree=3, threshold=0.15, alpha=0.0),
+    ...
+}
+CANDIDATES["SINDy-weak"] = WeakSindyCandidate("SINDy-weak")
+CANDIDATES["SINDy-ensemble"] = EnsembleSindyCandidate("SINDy-ensemble")
+CANDIDATES["SINDy-suggested"] = SuggestedSindyCandidate("SINDy-suggested")
+if pysr_available():
+    CANDIDATES["PySR"] = PySRCandidate("PySR", timeout_per_equation=60)</code></pre>
+<p>This dictionary is the <strong>registry</strong>. PySR is added only if it is installed.</p>
+
+<h3>Inside the plain SINDy candidate</h3>
+<pre><code>def fit(self, t, X, var_names):
+    c = self.config
+    ...
+    library = _build_library(c["library"], c["degree"], c["n_frequencies"], c["include_interaction"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        X_dot = estimate_derivatives(X, t, method=c["deriv_method"])
+        result = run_sindy(X, t, X_dot=X_dot, feature_names=list(var_names),
+                           threshold=c["threshold"], alpha=c["alpha"], library=library,
+                           optimizer=NormalizedSTLSQ(...) if c["normalize"] else None)</code></pre>
+<ul>
+  <li><code>self.config</code> holds this candidate's settings; <code>c["degree"]</code> reads one.</li>
+  <li>The <code>with ... redirect_stdout</code> block sends anything printed inside it to a throwaway buffer.
+  <code>run_sindy</code> prints, and a benchmark of hundreds of fits would flood the terminal.</li>
+  <li>The two calls are the functions from sections 4 and 5. The engine reuses the pipeline code.</li>
+  <li><code>A if condition else B</code> is an inline choice: use the thesis optimizer when
+  <code>normalize</code> is on, otherwise pass <code>None</code> and get the default.</li>
+</ul>
+<pre><code>    coefficients = {v: {names[j]: float(coef[i, j]) for j in np.flatnonzero(coef[i])}
+                    for i, v in enumerate(var_names)}</code></pre>
+<p>A dictionary built inside a dictionary: for each variable <code>v</code> (row <code>i</code> of the matrix), map
+each nonzero term's name to its coefficient. <code>np.flatnonzero</code> returns the positions of the nonzero
+entries. This turns the Ξ matrix into the dictionary form of section 7.</p>
+
+<div class="note"><strong>Optimise, but check.</strong> PySINDy's own <code>predict</code> validates its input on
+every call and was about 100 times too slow for simulation. <code>_fast_rhs</code> compiles the model into plain
+NumPy, then <em>verifies</em> the fast version against <code>predict</code> on 20 states and falls back to the slow
+one if they differ.</div>
+
+<!-- ====================================================================== -->
+<h2 id="weak">10. Weak-form and ensemble SINDy</h2>
+
+<h3>The weak form</h3>
+<p>Take a smooth bump φ(t) that is zero outside a short window. Multiply the equation ẋ = Θ(x)ξ by φ and
+integrate over the window:</p>
+<div class="eq">∫ φ ẋ dt = ∫ φ Θ(x) dt · ξ</div>
+<p>Integrate the left side by parts. The boundary term vanishes because φ is zero at both ends:</p>
+<div class="eq">−∫ φ′ x dt = ∫ φ Θ(x) dt · ξ</div>
+<p>The derivative has moved from the noisy data x onto the bump φ, whose derivative is known exactly. And
+integrals average noise away where differences amplify it. Each window gives one equation; with K = 400 windows
+there are 400 rows where the ordinary method has 5000, and STLSQ solves them as before.</p>
+
+<div class="file">engine/candidates_extra.py</div>
+<pre><code>H = max(c["window_frac"] * (t[-1] - t[0]), c["min_window_pts"] * dt)
+...
+library = ps.WeakPDELibrary(function_library=ps.PolynomialLibrary(degree=c["degree"]),
+                            spatiotemporal_grid=t, K=c["K"], p=c["p"], H_xt=[H])</code></pre>
+<ul>
+  <li><code>H</code> is the half-width of each window: 1% of the total duration, but at least 10 samples.
+  <code>t[-1]</code> is the last element of <code>t</code>.</li>
+  <li><code>ps.WeakPDELibrary</code> is PySINDy's weak-form library. It wraps an ordinary polynomial library and
+  does the integrals.</li>
+</ul>
+<pre><code>plain = _poly_names(c["degree"], X, var_names)
+if names != plain:
+    raise RuntimeError(...)</code></pre>
+<p>A <strong>defensive check</strong>. Later code evaluates the weak coefficients as if they belonged to the plain
+polynomial library. If the column order ever differed, after a PySINDy update for instance, the equations would be
+silently wrong. <code>raise</code> stops with an error. Failing loudly is better than a wrong answer.</p>
+
+<h3>The ensemble</h3>
+<pre><code>opt = ps.EnsembleOptimizer(ps.STLSQ(...), bagging=True, n_models=c["n_models"])
+...
+ensemble = np.asarray(opt.coef_list)            # [n_models, n_vars, n_terms]
+prob = (ensemble != 0).mean(axis=0)              # how often each term was chosen
+coef = np.median(ensemble, axis=0) * (prob &gt;= c["inclusion_cutoff"])</code></pre>
+<ol>
+  <li><strong>Bagging</strong>: fit 40 models, each on a random resample of the rows.</li>
+  <li><code>ensemble != 0</code> is True wherever a model kept a term. The mean of True/False values (counted as
+  1/0) over the 40 models is each term's <strong>inclusion probability</strong>.</li>
+  <li>The final coefficient is the median across models, multiplied by True/False: terms chosen in fewer than 60% of
+  the models are set to zero.</li>
+</ol>
+<p>A real term is chosen nearly every time; a noise term comes and goes. The inclusion probability is a confidence
+for each term, which a single fit cannot give.</p>
+
+<!-- ====================================================================== -->
+<h2 id="score">11. Scoring</h2>
+
+<p>Every model is scored by the same functions, which take arrays and dictionaries and know nothing about which
+model produced them.</p>
+
+<div class="scroll"><table>
+<tr><th>Score</th><th>Meaning</th></tr>
+<tr><td><strong>Term precision, recall, F1</strong></td><td>Did it find the right terms?</td></tr>
+<tr><td><strong>Coefficient error</strong></td><td>‖ξ̂ − ξ‖ / ‖ξ‖. 0 is perfect; above 1 means wrong.</td></tr>
+<tr><td><strong>Reconstruction error</strong></td><td>How far the model's dx/dt is from the true one, at the true states.</td></tr>
+<tr><td><strong>Forecast NRMSE, valid time</strong></td><td>Simulate from the state at the train/test split and compare with the held-back data.</td></tr>
+<tr><td><strong>Stability</strong></td><td>Does the recovered model blow up in a long simulation?</td></tr>
+<tr><td><strong>Runtime</strong></td><td>Seconds taken to fit.</td></tr>
+</table></div>
+
+<h3>Did it find the right terms?</h3>
+<div class="file">engine/metrics.py</div>
+<pre><code>rec = {(v, k) for v, terms in recovered.items() for k in terms}
+tru = {(v, k) for v, terms in truth.items() for k in terms}
+tp = len(rec &amp; tru)
+precision = tp / len(rec) if rec else 0.0       # of the terms found, how many are real
+recall = tp / len(tru) if tru else 0.0          # of the real terms, how many were found
+f1 = 2 * precision * recall / (precision + recall) if tp else 0.0</code></pre>
+<ul>
+  <li><code>rec</code> and <code>tru</code> are <strong>sets</strong> of (variable, term) pairs, such as
+  <code>('y', 'x z')</code>. A set holds each item once and has no order.</li>
+  <li><code>rec &amp; tru</code> is the intersection: pairs in both. Its size is the number of correct terms.</li>
+  <li><strong>Precision</strong> falls when the model adds spurious terms. <strong>Recall</strong> falls when it
+  misses real ones. <strong>F1</strong> is their harmonic mean, high only when both are high.</li>
+</ul>
+
+<h3>A worked example</h3>
+<p>Lorenz has 7 true terms. Suppose a model returns 8 terms: 6 of the true ones and 2 that do not belong.</p>
+<div class="scroll"><table>
+<tr><th>Quantity</th><th>Calculation</th><th>Value</th></tr>
+<tr><td>Correct terms</td><td></td><td>6</td></tr>
+<tr><td>Precision</td><td>6 / 8</td><td>0.75</td></tr>
+<tr><td>Recall</td><td>6 / 7</td><td>0.86</td></tr>
+<tr><td>F1</td><td>2 · 0.75 · 0.857 / (0.75 + 0.857)</td><td>0.80</td></tr>
+</table></div>
+
+<h3>How wrong are the numbers?</h3>
+<pre><code>pairs = rec | tru                                # union: every term in either
+c_hat = np.array([recovered.get(v, {}).get(k, 0.0) for v, k in pairs])
+c_true = np.array([truth.get(v, {}).get(k, 0.0) for v, k in pairs])
+coef_err = np.linalg.norm(c_hat - c_true) / max(np.linalg.norm(c_true), 1e-12)</code></pre>
+<p><code>.get(key, default)</code> returns the default when the key is missing. So a term the model missed counts
+as 0 in <code>c_hat</code>, and a spurious term counts as 0 in <code>c_true</code>. Both kinds of mistake end up in
+the same norm.</p>
+
+<h3>Why forecasts are judged by "valid time"</h3>
+<p>Lorenz is chaotic: two trajectories that start almost together separate exponentially. Even a nearly perfect
+model drifts away from the data eventually, so the error over a long window says little. <strong>Valid time</strong>
+asks a fairer question: for how long does the forecast stay within 0.5 (in normalised units) of the truth?</p>
+<p>The reconstruction error avoids the issue altogether by comparing dx/dt at the true states. Nothing is
+integrated, so chaos cannot distort it.</p>
+
+<!-- ====================================================================== -->
+<h2 id="harness">12. The harness and the run store</h2>
+
+<h3>Fit and score one model on one dataset</h3>
+<div class="file">engine/harness.py</div>
+<pre><code>t0 = time.perf_counter()
+try:
+    fitted = candidate.fit(d.t_train, d.X_train, d.var_names)
+except Exception as exc:
+    rec.update(status="failed", error=_short_error(exc), fit_seconds=...)
+    return rec
+rec["fit_seconds"] = time.perf_counter() - t0</code></pre>
+<ul>
+  <li><code>time.perf_counter()</code> reads a precise clock. Reading it before and after gives the fit time.</li>
+  <li><code>try / except</code>: attempt the fit; if anything goes wrong, run the <code>except</code> block. A
+  model that crashes is <strong>recorded as failed</strong> and the comparison carries on.</li>
+  <li>Every score in <code>rec</code> starts as <code>NaN</code> ("not a number"). A failure shows as missing, never
+  as a made-up value.</li>
+  <li>The model sees only <code>d.X_train</code>: the <strong>noisy</strong> first 80%. Scores use the clean data
+  and the held-back 20%.</li>
+</ul>
+
+<h3>Simulating safely</h3>
+<div class="file">engine/metrics.py</div>
+<pre><code>def blow_up(_t, x):
+    return bound - np.max(np.abs(x))
+blow_up.terminal = True
+...
+sol = solve_ivp(f, (t[0], t[-1]), np.asarray(x0, float), t_eval=t,
+                method="LSODA", rtol=1e-8, atol=1e-8, events=blow_up)</code></pre>
+<ul>
+  <li><code>solve_ivp</code> is SciPy's ODE solver. <code>t_eval=t</code> asks for the solution at the data's
+  times. <code>rtol</code> and <code>atol</code> are the error tolerances.</li>
+  <li><code>blow_up</code> is an <strong>event function</strong>: the solver watches for it crossing zero.
+  It is positive while the state is inside the bound and reaches zero when any component hits it.
+  <code>terminal = True</code> tells the solver to stop there.</li>
+  <li>The bound is 10 times the largest value in the training data. There is also a time limit, because a bad model can make the solver
+  crawl.</li>
+</ul>
+
+<h3>Saving every run</h3>
+<p>Each record becomes one row in a SQLite database, a full database in a single file,
+<code>results/runs.sqlite</code>. SQLite ships with Python, and each insert is atomic: a crash cannot leave a
+half-written row the way it can with a CSV.</p>
+<div class="file">engine/store.py</div>
+<pre><code>row = {
+    "run_id": uuid.uuid4().hex,
+    "batch_id": self.batch_id,
+    "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    "git_commit": self.git_commit,
+    **{k: _to_py(record.get(k)) for k in (*KEY_COLUMNS, *SCORE_COLUMNS)},
+    **{col: _json(record.get(k)) for k, col in JSON_COLUMNS.items()},
+    ...
+}
+with self._connect() as con:
+    con.execute(f"INSERT INTO runs ({', '.join(row)}) "
+                f"VALUES ({', '.join('?' * len(row))})", list(row.values()))</code></pre>
+<ul>
+  <li><code>uuid.uuid4().hex</code> is a random identifier that will not repeat.</li>
+  <li><code>batch_id</code> groups all runs from one press of "Run". That is how the browser finds its results.</li>
+  <li><code>git_commit</code> records which version of the code produced the row, so an old result can be traced.</li>
+  <li>Each score gets a real column. Nested things (the settings, the features, the equations) are stored as JSON
+  text.</li>
+  <li>The <code>INSERT</code> is SQL, the database language. The <code>?</code> marks are placeholders filled from
+  the list of values; the database handles quoting.</li>
+</ul>
+
+<!-- ====================================================================== -->
+<h2 id="suggest">13. The library suggester</h2>
+
+<p><code>engine/suggest.py</code> is the longest file in the engine. It looks only at (t, X) and chooses the
+derivative method, the polynomial degree, whether to add sin/cos terms, and the threshold. Every choice comes with
+a sentence explaining it.</p>
+
+<h3>Measuring a candidate library</h3>
+<div class="file">engine/suggest.py</div>
+<pre><code>T = np.asarray(lib.transform(X), float)          # the library matrix Θ(X)
+norms = np.linalg.norm(T, axis=0)                # column lengths
+A = T / norms                                    # normalized columns
+sv = np.linalg.svd(A, compute_uv=False)          # singular values only
+self.sigma_min = float(sv[-1])                   # smallest</code></pre>
+<ul>
+  <li><code>T / norms</code> divides each column by its own length. The shapes are <code>[n, p]</code> and
+  <code>[p]</code>; NumPy stretches the second across the rows. This is called <strong>broadcasting</strong>.</li>
+  <li>The singular values come out sorted from largest to smallest, so <code>sv[-1]</code> is the smallest,
+  σ<sub>min</sub>.</li>
+  <li>σ<sub>min</sub> of the normalised library measures how close the columns are to being linearly dependent.
+  Near zero means some combination of library functions is almost zero along the trajectory, and the regression
+  cannot tell those functions apart. Your thesis found this to be the sensitive diagnostic.</li>
+</ul>
+
+<h3>Why not just pick the library that fits best?</h3>
+<p>Adding columns can only lower the error on the data used for fitting. Judged that way, the largest library
+always wins. So the fit is judged on data it did not see: <strong>cross-validation</strong>.</p>
+<pre><code>fold = (np.arange(n) // CV_BLOCK) % CV_FOLDS</code></pre>
+<ul>
+  <li><code>np.arange(n)</code> is 0, 1, 2, …, n−1. <code>// 20</code> turns that into block numbers
+  (twenty 0s, twenty 1s, …). <code>% 4</code> deals the blocks round-robin into 4 folds.</li>
+  <li>Each fold in turn is set aside; the library is fitted on the other three and scored on the one set aside.</li>
+  <li>The split is in <strong>blocks</strong>, not random rows. Neighbouring time points are nearly identical, so
+  with a random split every held-out row would have a twin in the fitting set, and big libraries would look better
+  than they are.</li>
+</ul>
+
+<h3>Choosing the threshold</h3>
+<ol>
+  <li>Run STLSQ at 60 thresholds spaced evenly on a log scale.</li>
+  <li>Consecutive thresholds that keep the same set of terms form a <strong>plateau</strong>. A wide plateau means
+  a large gap between the smallest kept coefficient and the largest dropped one: a clean separation of real terms
+  from noise.</li>
+  <li>Among plateaus whose held-out fit is still adequate, take the widest and put λ at its geometric middle,
+  √(lo · hi).</li>
+  <li>Report the <strong>margin</strong>: the smallest kept coefficient divided by λ. Below 2, the weakest term is
+  close to being cut, and the user is warned.</li>
+</ol>
+
+<!-- ====================================================================== -->
+<h2 id="rules">14. The rules recommender</h2>
+
+<p>"Which method should I use?" in the Explorer is answered by a points system. Each method starts at 0. Rules add
+or subtract points, and each rule contributes a sentence the user can read.</p>
+
+<div class="file">engine/recommend.py</div>
+<pre><code>NOISE_LOW = 0.01        # at or below: finite differences are fine
+NOISE_MID = 0.05        # weak form starts to win clearly
+NOISE_HIGH = 0.10       # near the floor where derivative-based recovery collapses
+...
+elif name == "SINDy-weak":
+    if noise &gt;= NOISE_MID:
+        pts += 3
+        pro.append(f"Estimated noise is {noise:.0%}. Weak form never differentiates ...")</code></pre>
+<ul>
+  <li>Every threshold is a <strong>named constant</strong> at the top of the file, with a comment saying where the
+  number comes from. No unexplained numbers are buried in the logic.</li>
+  <li><code>pts += 3</code> adds 3 to the running total. <code>pro.append(...)</code> adds a sentence to the list of
+  reasons in favour. There is a matching list of reasons against.</li>
+  <li><code>{noise:.0%}</code> formats 0.05 as "5%".</li>
+</ul>
+<pre><code>picks.sort(key=lambda p: -p.points)</code></pre>
+<p>Sort the methods by points, highest first. <code>key=</code> takes a function that says what to sort by; the
+minus sign reverses the order.</p>
+
+<p>The strength of rules is that every recommendation can be explained. The weakness is that someone has to write
+them, and they encode what that person believed. The next section tests those beliefs against data.</p>
+
+<!-- ====================================================================== -->
+<h2 id="learned">15. The learned recommender</h2>
+
+<p>The question: can a model <em>learn</em> which method wins, from examples? This is in progress and has no page
+in the app yet. It has four steps, one file each.</p>
+
+<h3>Step 1: many systems with known equations</h3>
+<p><code>engine/zoo.py</code> defines 61 systems by their coefficient dictionaries, with an initial condition, a
+time step, and a <code>burn_in</code>: an initial stretch that is simulated and thrown away so the data shows the
+long-term behaviour and not the start-up.</p>
+
+<h3>Step 2: run every method on every dataset</h3>
+<p><code>engine/training.py</code> makes each dataset (system × noise × length × seed: 1,098 in all), measures its
+features, and fits every model. Results are appended to a <strong>JSONL</strong> file: one JSON object per line. If
+the run is killed, everything already written survives, and a restart reads the file and skips what is done.</p>
+
+<h3>Step 3: decide who won</h3>
+<div class="file">engine/labels.py</div>
+<pre><code>best = float(most_accurate["coef_error"])
+tol = max(abs_tol, rel_tol * best)
+contenders = ok[ok["coef_error"] &lt;= best + tol]
+faster = contenders[(contenders["fit_seconds"] * speedup &lt;= most_accurate["fit_seconds"])
+                    &amp; (most_accurate["fit_seconds"] - contenders["fit_seconds"] &gt;= min_seconds)]</code></pre>
+<ul>
+  <li><code>ok</code> is a table of the methods that ran on one dataset. <code>ok[condition]</code> keeps the rows
+  where the condition holds.</li>
+  <li><strong>Contenders</strong> are methods whose coefficient error is within a tolerance of the best.</li>
+  <li>In words: the most accurate method wins, unless a contender is at least 2 times <em>and</em> 0.5 seconds
+  faster. Then the faster one wins.</li>
+  <li>If even the best error is above 0.5, nothing worked, and the dataset is left out.</li>
+</ul>
+
+<h3>Step 4: train a classifier and test it honestly</h3>
+<p>The classifier is a <strong>random forest</strong>. A <em>decision tree</em> predicts by asking yes/no questions
+about the features ("is the estimated noise above 3%?") and gives an answer at the end of each path. A forest
+trains a few hundred trees, each on a random resample of the data, and lets them vote.</p>
+<div class="file">engine/learned.py</div>
+<pre><code>for g in np.unique(groups):              # each system in turn
+    test = groups == g                   # its datasets are the test set
+    clf = make().fit(X[~test], y[~test]) # train on all OTHER systems
+    pred[test] = clf.predict(X[test])</code></pre>
+<ol>
+  <li><code>groups</code> holds the system name of every dataset. <code>np.unique</code> lists each name once.</li>
+  <li><code>test = groups == g</code> is a True/False array marking one system's datasets.</li>
+  <li><code>X[~test]</code> is everything <em>not</em> in the test set. The classifier is trained on that.</li>
+  <li>It then predicts for the system it has never seen.</li>
+</ol>
+<p>This is <strong>leave-one-group-out</strong> cross-validation. Without it, datasets of the same system would sit
+on both sides, and the forest could learn "this looks like Lorenz, so answer weak". That would score well and say
+nothing about a user's new system. This is <strong>leakage</strong>: test information reaching the model through
+a back door.</p>
+<pre><code>def feature_matrix(df, cols):
+    X = df[cols].astype(float).replace([np.inf, -np.inf], np.nan)
+    return np.sign(X) * np.log10(1 + X.abs())</code></pre>
+<p>A signed logarithm. Some features (condition numbers) reach 10⁴⁰, too large for the forest's number format. A
+tree only asks "is this feature above some value?", and the logarithm preserves order, so it changes nothing about
+what the tree can learn. It only removes the overflow.</p>
+
+<h3>First results</h3>
+<p>From <code>docs/learned_recommender.md</code>: 61 systems, 1,098 datasets, 929 with a usable winner.</p>
+<div class="scroll"><table>
+<tr><th>Winner</th><th>Datasets</th></tr>
+<tr><td>SINDy-weak</td><td>537</td></tr>
+<tr><td>SINDy-suggested</td><td>247</td></tr>
+<tr><td>SINDy-poly</td><td>83</td></tr>
+<tr><td>SINDy-poly+trig</td><td>37</td></tr>
+<tr><td>SINDy-ensemble</td><td>25</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Strategy</th><th>Picks the winner</th><th>Picks a contender</th><th>Mean extra coefficient error</th></tr>
+<tr><td>Classifier (on systems it never saw)</td><td>61.5%</td><td>77.3%</td><td>1.16</td></tr>
+<tr><td>Rules recommender</td><td>36.4%</td><td>77.3%</td><td>0.73</td></tr>
+<tr><td>Always SINDy-suggested</td><td>26.6%</td><td>71.7%</td><td>0.88</td></tr>
+<tr><td>Always SINDy-poly</td><td>8.9%</td><td>48.9%</td><td>1.15</td></tr>
+</table></div>
+<div class="warn"><strong>Read this table carefully.</strong> The classifier names the exact winner far more often
+than the rules. But both pick an acceptable method equally often (77.3%), and when the classifier is wrong it is
+wrong by more on average. "Picks the winner" alone would overstate it. Which column matters depends on what a bad
+recommendation costs.</div>
+
+<!-- ====================================================================== -->
+<h2 id="backend">16. The backend (FastAPI)</h2>
+
+<p>A <strong>web API</strong> is a program that waits for requests at addresses (URLs) and answers with data,
+usually as JSON. The browser page and the Python code talk only through it.</p>
+
+<div class="file">backend/explorer.py</div>
+<pre><code>class RecommendRequest(BaseModel):
+    data: Annotated[Union[DemoData, CsvData], Field(discriminator="kind")]
+
+@router.post("/recommend")
+def recommend_methods(req: RecommendRequest):
+    t, X, var_names, _ = _load(req.data)
+    if len(X) &lt; MIN_SAMPLES:
+        raise HTTPException(422, f"Need at least {MIN_SAMPLES} samples, got {len(X)}.")
+    rec = recommend(t, X, var_names)
+    return clean(rec.to_dict())</code></pre>
+<ul>
+  <li><code>class RecommendRequest(BaseModel)</code> describes what the request must contain. The library
+  <strong>Pydantic</strong> checks every incoming request against it and rejects ones that do not fit, before any of
+  our code runs.</li>
+  <li><code>Union[DemoData, CsvData]</code>: the data is one of two kinds, and the field <code>"kind"</code> says
+  which.</li>
+  <li><code>@router.post("/recommend")</code> is a <strong>decorator</strong>. It registers the function below it as
+  the handler for that address.</li>
+  <li><code>_load</code> returns four things; <code>_</code> is the conventional name for one we do not need.</li>
+  <li><code>raise HTTPException(422, ...)</code> sends an error back. The page shows the message as written, so it
+  is worded for a user.</li>
+  <li><code>recommend(...)</code> is the function from section 14. <code>clean()</code> converts NumPy values and
+  <code>NaN</code> into things JSON can hold.</li>
+</ul>
+<div class="note"><strong>The rule of this layer:</strong> the API adds no science of its own. It checks and
+forwards. A test (<code>tests/test_explorer_api.py</code>) confirms that its results equal calling
+<code>run_pipeline</code> directly.</div>
+
+<h3>Long jobs run in their own process</h3>
+<div class="file">backend/jobs.py</div>
+<pre><code>cmd = [sys.executable, "-m", "engine.run_benchmark", *cli_args,
+       "--db", str(store_path()), "--batch-id", batch_id, "--quiet"]
+with open(log_path, "w", encoding="utf-8") as log:
+    proc = subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, ...)</code></pre>
+<ul>
+  <li><code>cmd</code> is a command line as a list, the same thing you could type in a terminal.
+  <code>sys.executable</code> is the Python that is running now. <code>*cli_args</code> unpacks a list into this
+  one.</li>
+  <li><code>subprocess.Popen</code> starts it as a separate program and returns at once, without waiting for it to
+  finish. Its printed output goes to a log file.</li>
+  <li>Why separate: a comparison can take minutes, and PySR's Julia runtime does not work inside the web server's
+  threads.</li>
+  <li>The server and the job share nothing but the SQLite file. The job writes rows tagged with the
+  <code>batch_id</code>; the server reads them to report progress.</li>
+  <li>Only one job runs at a time, so that fit times stay comparable.</li>
+</ul>
+
+<!-- ====================================================================== -->
+<h2 id="frontend">17. The frontend (React and TypeScript)</h2>
+
+<p>The page in the browser is written in <strong>TypeScript</strong> (JavaScript with types) using
+<strong>React</strong>. In React the page is built from <strong>components</strong>: functions that return a
+description of what to show. When a component's data changes, React calls the function again and updates the
+screen.</p>
+
+<div class="scroll"><table>
+<tr><th>You see</th><th>It means</th></tr>
+<tr><td><code>const x = 3</code></td><td>Define a name that will not be reassigned.</td></tr>
+<tr><td><code>(a) =&gt; a + 1</code></td><td>A small function, like Python's <code>lambda</code>.</td></tr>
+<tr><td><code>useState(0)</code></td><td>A value the component remembers. Changing it redraws the component.</td></tr>
+<tr><td><code>useEffect(fn, [])</code></td><td>Run <code>fn</code> once, after the component first appears.</td></tr>
+<tr><td><code>async</code> / <code>await</code></td><td>Wait for something slow (a server reply) without freezing the page.</td></tr>
+<tr><td><code>&lt;li&gt;...&lt;/li&gt;</code> inside code</td><td>JSX: HTML written directly inside TypeScript.</td></tr>
+</table></div>
+
+<h3>Which page is showing</h3>
+<div class="file">frontend/src/route.ts</div>
+<pre><code>export function useRoute(): Route {
+  const [route, setRoute] = useState(() =&gt; parseHash(window.location.hash))
+  useEffect(() =&gt; {
+    const onChange = () =&gt; setRoute(parseHash(window.location.hash))
+    window.addEventListener('hashchange', onChange)
+    return () =&gt; window.removeEventListener('hashchange', onChange)
+  }, [])
+  return route
+}</code></pre>
+<ul>
+  <li>The part of the address after <code>#</code> (as in <code>#/explorer</code>) selects the view.</li>
+  <li><code>useState</code> returns a pair: the current value and a function to change it.</li>
+  <li><code>addEventListener('hashchange', onChange)</code>: "whenever the address changes, call
+  <code>onChange</code>", which stores the new route and so redraws the page.</li>
+  <li>The function <em>returned</em> from <code>useEffect</code> is the clean-up. It runs when the component goes
+  away and removes the listener.</li>
+</ul>
+
+<h3>Asking the server</h3>
+<div class="file">frontend/src/components/explorer/AdvicePanel.tsx</div>
+<pre><code>const [rec, setRec] = useState&lt;Recommendation | null&gt;(null)
+const [busy, setBusy] = useState(false)
+const ask = async () =&gt; {
+  setBusy(true); setError(null)
+  try {
+    setRec(await explorerApi.recommend(data)); setRecKey(dataKey)
+  } catch (e) {
+    setError((e as Error).message)
+  } finally {
+    setBusy(false)
+  }
+}</code></pre>
+<ol>
+  <li>Three remembered values: the result, a "waiting" flag, and an error message.
+  <code>Recommendation | null</code> is a type: either a recommendation or nothing yet.</li>
+  <li><code>ask</code> runs when the button is pressed. It sets the waiting flag.</li>
+  <li><code>await explorerApi.recommend(data)</code> sends the request of section 16 and waits for the reply.</li>
+  <li>On failure, <code>catch</code> stores the server's message for display.</li>
+  <li><code>finally</code> runs either way and clears the waiting flag, so the button always comes back.</li>
+  <li><code>recKey</code> remembers <em>which data</em> the advice was for. If the user changes the data afterwards,
+  the page can say the advice is out of date.</li>
+</ol>
+
+<div class="note"><strong>The front page is different.</strong> The Lorenz demo and the playground at
+<code>#/</code> do not call the server. They run a small SINDy written in TypeScript
+(<code>frontend/src/landing/sindy.ts</code>) inside your browser, so that page works with no backend.</div>
+
+<!-- ====================================================================== -->
+<h2 id="glossary">18. Glossary</h2>
+<dl>
+<dt>API, endpoint</dt><dd>The server's set of addresses; one address that accepts requests.</dd>
+<dt>Batch</dt><dd>All the runs started by one press of "Run", sharing a <code>batch_id</code>.</dd>
+<dt>Boolean mask</dt><dd>An array of True/False used to select or zero entries of another array.</dd>
+<dt>Broadcasting</dt><dd>NumPy stretching a smaller array across a larger one in arithmetic.</dd>
+<dt>Candidate</dt><dd>A model wrapped in the engine's common interface.</dd>
+<dt>Closure</dt><dd>A function that remembers variables from the place it was created.</dd>
+<dt>Coefficient error</dt><dd>Relative distance between recovered and true coefficients.</dd>
+<dt>Component</dt><dd>A React function that describes one piece of the page.</dd>
+<dt>Cross-validation</dt><dd>Judging a fit on data that was set aside while fitting.</dd>
+<dt>Dataclass</dt><dd>A class for holding data, with the constructor generated automatically.</dd>
+<dt>Features</dt><dd>Measurements of a dataset that need no knowledge of how it was made.</dd>
+<dt>Harness</dt><dd>The code that fits and scores every model in the same way.</dd>
+<dt>Leakage</dt><dd>Test information reaching a model during training.</dd>
+<dt>Library, Θ</dt><dd>The matrix of candidate functions evaluated on the data.</dd>
+<dt>Margin</dt><dd>Smallest kept coefficient divided by the threshold.</dd>
+<dt>Precision, recall, F1</dt><dd>Share of found terms that are real; share of real terms that were found; their harmonic mean.</dd>
+<dt>PySINDy, PySR</dt><dd>The SINDy library this project builds on; a symbolic regression library.</dd>
+<dt>Registry</dt><dd>A dictionary listing all the plug-ins of one kind (<code>CANDIDATES</code>, <code>MODELS</code>).</dd>
+<dt>rhs</dt><dd>Right-hand side: the function f in dx/dt = f(x).</dd>
+<dt>Ridge</dt><dd>Least squares with a penalty α‖ξ‖² on coefficient size.</dd>
+<dt>Sparse</dt><dd>Mostly zeros.</dd>
+<dt>Spec</dt><dd>The settings a synthetic dataset was generated with.</dd>
+<dt>STLSQ</dt><dd>Sequentially thresholded least squares: fit, drop small coefficients, repeat.</dd>
+<dt>Threshold, λ</dt><dd>The size below which STLSQ drops a coefficient.</dd>
+<dt>Valid time</dt><dd>How long a forecast stays close to the truth.</dd>
+<dt>Weak form</dt><dd>The equation multiplied by a test function and integrated, so no derivative of the data is needed.</dd>
+</dl>
+
+<!-- ====================================================================== -->
+<h2 id="check">19. Self-check questions</h2>
+<p>Try to answer aloud before opening each one.</p>
+
+<details><summary>SINDy fits nonlinear dynamics. Why is it still linear regression?</summary>
+<p>The library functions are nonlinear in x, but the unknown coefficients multiply them linearly: Ẋ = Θ(X) Ξ.</p></details>
+
+<details><summary>Why does finite differencing make noise worse, and by how much?</summary>
+<p>A central difference divides the difference of two noisy values by 2Δt, giving noise of about 0.7 σ/Δt. At
+Δt = 0.01 that is 70 times the original.</p></details>
+
+<details><summary>Describe STLSQ in three steps.</summary>
+<p>Least squares on the active columns; drop coefficients smaller than λ; repeat until nothing is dropped.</p></details>
+
+<details><summary>What does <code>NormalizedSTLSQ</code> do differently from PySINDy's normalised STLSQ?</summary>
+<p>Both solve on normalised columns. Ours compares <code>c / norms</code>, the coefficient in original units, with
+the threshold. PySINDy's compares the normalised coefficient, which your thesis found fails under noise.</p></details>
+
+<details><summary>Why does the re-score in <code>run_pipeline</code> pass <code>x_dot</code>?</summary>
+<p>Otherwise PySINDy re-differentiates the raw data, and on noisy data R² would measure differentiation noise, not
+the quality of the equations.</p></details>
+
+<details><summary>How does the weak form avoid differentiating the data?</summary>
+<p>Multiply by a bump φ that vanishes at the window's ends and integrate by parts. The derivative moves onto φ,
+which is known exactly.</p></details>
+
+<details><summary>What does every <code>Candidate</code> have to provide, and why does that matter?</summary>
+<p>A <code>fit</code> method returning a <code>FittedModel</code> with an <code>rhs</code> function. The harness
+uses only those, so every model is scored by identical code.</p></details>
+
+<details><summary>A model finds 6 of Lorenz's 7 terms plus 2 extra. Precision and recall?</summary>
+<p>Precision 6/8 = 0.75; recall 6/7 = 0.86.</p></details>
+
+<details><summary>Why is forecast quality on Lorenz measured by valid time?</summary>
+<p>Lorenz is chaotic, so even a near-perfect model eventually diverges from the data. Error over a long window
+measures chaos, not the model.</p></details>
+
+<details><summary>What is the difference between a dataset's spec and its features?</summary>
+<p>Spec is how it was generated (known only for synthetic data). Features are measured from the data alone. Advice
+may use only features.</p></details>
+
+<details><summary>Why does the suggester cross-validate in blocks?</summary>
+<p>Neighbouring time points are nearly identical. Random rows would put near-copies of the held-out points in the
+fitting set and favour large libraries.</p></details>
+
+<details><summary>What is a threshold plateau and why choose the widest?</summary>
+<p>A range of λ giving the same set of terms. A wide one means a large gap between real and spurious coefficients,
+so the choice is robust.</p></details>
+
+<details><summary>Why is the classifier tested by leaving out whole systems?</summary>
+<p>Otherwise it can recognise the system and recall its answer, which says nothing about a system it has never
+seen.</p></details>
+
+<details><summary>The classifier picks the winner 61.5% of the time and the rules 36.4%. Is the classifier simply better?</summary>
+<p>Not simply. Both pick an acceptable method 77.3% of the time, and the classifier's mean extra error is larger:
+its mistakes cost more.</p></details>
+
+<details><summary>Why does a comparison run in a separate process?</summary>
+<p>It can take minutes, and PySR's Julia runtime does not work inside the web server's threads. The process and
+the server communicate only through the SQLite file.</p></details>
+
+<details><summary>What happens to the comparison if one model crashes?</summary>
+<p>The harness catches the error, records the run as failed with scores left as NaN, and continues.</p></details>
+
+</main>
+</body>
+</html>
