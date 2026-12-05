@@ -32,11 +32,44 @@ def md(df, floatfmt=".3f", index=True):
     return "\n".join(lines)
 
 
+DESIGN_NOTES = """\
+## How the hybrid was chosen (design notes, 2026-12-05; not regenerated)
+
+Explored on the out-of-system results of the first 61-system run (59 systems
+with a usable winner). Numbers below are from that exploration.
+
+- **Disagreements.** The classifier's confidence barely separates the
+  datasets where it beat the rules (median 0.46) from those where the rules
+  beat it (0.42), so a confidence gate has little to work with. Its large
+  losses come from picking SINDy-suggested over SINDy-weak and SINDy-poly+trig
+  on a few systems (Logistic: poly+trig every time at 81% confidence, errors
+  15 to 62); its wins are mostly SINDy-weak over SINDy-suggested at higher noise.
+- **Variants tried** (capped extra error / wrong equations): classifier alone
+  0.146 / 11.2%; rules alone 0.136 / 11.0%; confidence gate (classifier if
+  p >= 0.5, else rules) 0.125 / 9.5%; classifier within the rules' top 2
+  0.133 / 10.8%; within the rules' "worth trying or better" set 0.122 / 9.4%;
+  **within the rules' top 3 0.117 / 8.8%** (adopted; the prototype broke ties
+  in the rules' ranking slightly differently, so the table above, from the
+  adopted code, shows 0.119 / 8.9%).
+- **Cost-aware classifiers (not adopted).** Weighting each dataset by how much
+  a wrong pick costs there: 0.141 / 10.9%. Predicting each method's capped
+  error with a forest and picking the smallest: 0.144 / 11.4%. Neither beat
+  the plain classifier inside the rules' top 3.
+- **Selection optimism.** Choosing the variant on all other systems and
+  scoring it on the held-out one picks top-3 for 58 of 59 systems but scores
+  0.129 / 10.0%: much of top-3's edge comes from one system (Logistic, where
+  the classifier's and the rules' first choices both blow up and the hybrid
+  picks SINDy-suggested). Without Logistic the hybrid still beats the rules,
+  by 1.6 points of wrong equations. A real check needs systems not in the zoo.
+"""
+
+
 def main():
     raw = training.load(RAW)
     lab = L.label_all(raw)
     rows = learned.training_rows(lab)
     table, scored = learned.evaluate(raw, lab)
+    vs = learned.compare_to_hybrid(raw, scored)
     dis = learned.disagreements(raw, scored)
     bundle = learned.fit_final(lab, MODEL)
     imp = learned.importances(bundle).head(12)
@@ -49,8 +82,17 @@ def main():
            f"max({L.ABS_TOL}, {L.REL_TOL:.0%} of best) that is {L.SPEEDUP:g}x and "
            f"{L.MIN_SECONDS:g} s faster takes the win.", "",
            "## Who wins", "", md(rows["winner"].value_counts()), "",
-           "## Classifier vs rules (classifier scored on systems it never saw)", "",
+           "## Classifier vs rules vs hybrid (classifier scored on systems it never saw)", "",
            md(table, index=False), "",
+           "*Capped extra coef error* counts any coefficient error above 1 as 1 (an "
+           "empty model scores exactly 1, so beyond that the equations are no better "
+           "than none); *wrong equations* is the share of picks with error of 1 or more. "
+           "The uncapped mean is decided by a few blow-ups (errors of 100+).", "",
+           "## The hybrid against the others", "",
+           "Negative = hybrid better. Intervals resample whole systems; one that spans 0 "
+           "is not a demonstrated difference.", "",
+           md(vs, index=False), "",
+           DESIGN_NOTES,
            "## Where they disagree", "",
            md(dis["better"].value_counts()), "",
            md(dis.head(40), index=False), "",

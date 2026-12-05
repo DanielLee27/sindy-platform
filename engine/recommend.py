@@ -219,19 +219,27 @@ def _verdict(points):
     return "not recommended"
 
 
+def method_order(available=None):
+    """The order methods are scored in. Ranking is a stable sort by points, so
+    methods with equal points stay in this order (engine.hybrid relies on it)."""
+    from engine.candidates import CANDIDATES
+    names = list(available or dict.fromkeys(["SINDy-suggested", *CANDIDATES]))
+    if "PySR" not in names and available is None:
+        names.append("PySR")
+    return names
+
+
 def recommend(t, X, var_names=None, available=None) -> Recommendation:
     """
     Rank methods for (t, X). `available` defaults to the registered
     candidates plus 'SINDy-suggested'; a name that is not installed (PySR)
     is listed as unavailable with the reason.
     """
-    from engine.candidates import CANDIDATES, pysr_available
+    from engine.candidates import pysr_available
 
     s = suggest_library(t, X, var_names)
     f = _facts(s)
-    names = list(available or dict.fromkeys(["SINDy-suggested", *CANDIDATES]))
-    if "PySR" not in names and available is None:
-        names.append("PySR")
+    names = method_order(available)
 
     picks = []
     for name in names:

@@ -44,10 +44,23 @@ def grid(systems, noises=DEFAULT_NOISES, lengths=DEFAULT_LENGTHS, seeds=DEFAULT_
 
 
 def dataset_features(d):
-    """Data-only features: measure_features + suggester diagnostics (prefixed)."""
+    """Data-only features of a benchmark Dataset (see data_features)."""
+    return data_features(d.t, d.X, d.var_names, fit_rows=d.split)
+
+
+def data_features(t, X, var_names=None, fit_rows=None):
+    """
+    Data-only features of one time series: measure_features on all rows
+    (prefix f_) + the suggester's diagnostics on the first `fit_rows` rows,
+    the part the models are fitted on (prefix sg_). Training and prediction
+    (engine.learned.predict) both come through here, so they cannot drift.
+    """
+    from engine.features import measure_features
     from engine.suggest import suggest_library
-    feats = {f"f_{k}": v for k, v in d.features.items()}
-    s = suggest_library(d.t_train, d.X_train, d.var_names)
+    t, X = np.asarray(t, float), np.asarray(X, float)
+    n = len(X) if fit_rows is None else fit_rows
+    feats = {f"f_{k}": v for k, v in measure_features(t, X).items()}
+    s = suggest_library(t[:n], X[:n], var_names)
     for k, v in s.diagnostics.items():
         if isinstance(v, (int, float, bool, np.integer, np.floating)):
             feats[f"sg_{k}"] = float(v)
