@@ -61,6 +61,40 @@ with a usable winner). Numbers below are from that exploration.
   the classifier's and the rules' first choices both blow up and the hybrid
   picks SINDy-suggested). Without Logistic the hybrid still beats the rules,
   by 1.6 points of wrong equations. A real check needs systems not in the zoo.
+- These notes used the rules as they were then; the tables above rescore the
+  rules as they are now (see the SINDy-weak rule below).
+
+## SINDy-weak rule (2026-12-05; not regenerated)
+
+The rules gave SINDy-weak 0 points on clean data ("ties with derivative-based
+SINDy") although it won most datasets. Rule points are recomputed from each
+dataset's stored suggester measurements (exact: it reproduces all stored
+points), so variants were scored without re-running fits. Systems were split
+by a hash of their name: 36 design systems (548 datasets) to choose the rule,
+23 check systems (381) to test it.
+
+- **What the design half showed.** The degree the suggester picks matters
+  more than noise. SINDy-weak's library is fixed at degree 3: where the data
+  need degree 3 or more it went wrong on 0-5% of datasets (SINDy-suggested
+  11-20%); where degree 2 suffices, 12-19% (SINDy-suggested 0-6%), even at
+  high noise, where the rules gave it +3. Its high win rate on clean data is
+  mostly wins by tiny margins: SINDy-suggested lands close to the best more often.
+- **Variants** (rules' first choice, wrong equations; design / check):
+  current 12.2% / 9.2%; +2 at degree >= 3 and -2 at degree <= 2: 12.0% on
+  design, and the hybrid got worse (8.6% -> 9.5%: SINDy-weak dropped out of
+  its top 3, letting worse methods in); +2 at degree >= 3 only: 11.3% / 9.2%;
+  **+2 at degree >= 3, -1 at >= 5% noise when degree <= 2: 10.0% / 6.8%**
+  (adopted). A +1 on all clean data changed no pick and was dropped. The
+  hybrid's picks are unchanged by the adopted rule in both halves.
+- **Check half, adopted vs current** (system bootstrap): wrong equations
+  -2.4 points [-5.4, 0.0]; capped extra error -0.027 [-0.057, -0.003]; first
+  choices changed on 53 datasets in 17 of 23 systems.
+- **Costs.** The rules name the exact winner less often (check half 36% ->
+  32%): SINDy-weak often wins by tiny margins where SINDy-suggested is also
+  right. On noisy Lorenz and Rossler (degree 2) SINDy-weak is better and no
+  longer the rules' first choice, but it stays in their top 3, where the
+  hybrid still picks it. Caveat: the final form was settled after a first
+  look at the check half (the -1 part's check numbers had not been seen).
 """
 
 

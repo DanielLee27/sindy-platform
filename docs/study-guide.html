@@ -940,16 +940,17 @@ what the tree can learn. It only removes the overflow.</p>
 <div class="scroll"><table>
 <tr><th>Strategy</th><th>Picks the winner</th><th>Picks a contender</th><th>Mean extra coefficient error</th><th>Wrong equations</th></tr>
 <tr><td>Classifier (on systems it never saw)</td><td>61.5%</td><td>77.3%</td><td>1.16</td><td>11.2%</td></tr>
-<tr><td>Rules recommender</td><td>36.4%</td><td>77.3%</td><td>0.73</td><td>11.0%</td></tr>
-<tr><td><strong>Hybrid: classifier within the rules' top 3</strong></td><td>61.1%</td><td>80.3%</td><td>0.51</td><td>8.9%</td></tr>
+<tr><td>Rules recommender (before the SINDy-weak rule change)</td><td>36.4%</td><td>77.3%</td><td>0.73</td><td>11.0%</td></tr>
+<tr><td>Rules recommender (current rules)</td><td>33.2%</td><td>77.0%</td><td>0.55</td><td>8.7%</td></tr>
+<tr><td><strong>Hybrid: classifier within the rules' top 3</strong></td><td>61.4%</td><td>80.4%</td><td>0.50</td><td>8.8%</td></tr>
 <tr><td>Always SINDy-suggested</td><td>26.6%</td><td>71.7%</td><td>0.88</td><td>8.8%</td></tr>
 <tr><td>Always SINDy-poly</td><td>8.9%</td><td>48.9%</td><td>1.15</td><td>23.1%</td></tr>
 </table></div>
 <p><em>Wrong equations</em> is the share of picks whose coefficient error is 1 or more. An empty model (every
 coefficient zero) scores exactly 1, so beyond that the equations are no better than none.</p>
 <div class="warn"><strong>Read this table carefully.</strong> The classifier names the exact winner far more often
-than the rules. But both pick an acceptable method equally often (77.3%), and when the classifier is wrong it is
-wrong by more on average. "Picks the winner" alone would overstate it. Which column matters depends on what a bad
+than the rules. But both pick an acceptable method about equally often (77%), and when the classifier is wrong it
+is wrong by more on average. "Picks the winner" alone would overstate it. Which column matters depends on what a bad
 recommendation costs.</div>
 
 <h3>The hybrid</h3>
@@ -970,9 +971,20 @@ logistic equation. So the hybrid lets the classifier choose, but only among the 
   <li><code>.get(name, 0.0)</code>: a method the classifier never saw win (SINDy-trig) counts as probability 0.</li>
 </ul>
 <div class="warn"><strong>How sure is the improvement?</strong> Against the classifier alone, the hybrid's lower
-share of wrong equations holds up when the test systems are resampled. Against the rules alone it is better on
-average, but the resampled interval includes zero, and much of the edge comes from a single system. It was also
-chosen from a dozen variants on the same systems. A real test needs systems that are not in the training zoo.</div>
+share of wrong equations holds up when the test systems are resampled. Against the rules it is no safer: once the
+SINDy-weak rule was corrected (below), the rules' first choice gave wrong equations as rarely as the hybrid. What
+the hybrid adds is naming the exact winner far more often (61% against 33%). A real test needs systems that are
+not in the training zoo.</div>
+
+<h3>Correcting a rule with data</h3>
+<p>The rules gave SINDy-weak no points on clean data. The training data showed the real driver was the degree the
+suggester picks: SINDy-weak's library is fixed at degree 3, so it was the most reliable method where the data need
+cubic terms and went wrong far more often where degree 2 suffices. The rule now adds 2 points at degree 3 or more,
+and takes 1 away at high noise when degree 2 suffices.</p>
+<p>Two habits made the change trustworthy. Rule points are recomputed from each dataset's stored measurements
+(<code>engine/learned.py: rules_points_from_features</code>, tested to equal the live rules), so variants cost no
+refitting. And the systems were split in half: the rule was chosen on one half and tested on the other, where the
+rules' share of wrong equations fell from 9.2% to 6.8%.</p>
 
 <!-- ====================================================================== -->
 <h2 id="backend">16. The backend (FastAPI)</h2>

@@ -17,17 +17,22 @@ function LearnedFootnote({ learned }: { learned: Extract<LearnedAdvice, { availa
   const ev = learned.evaluation
   if (!ev) return null
   const s = ev.strategies
-  const wrong = (name: string) => (s[name] ? pct(s[name]['wrong equations']) : '?')
+  const hyb = s[ev.hybrid], rules = s['rules recommender'], clf = s['classifier (unseen systems)']
+  if (!hyb || !rules) return null
   const vsRules = ev.hybrid_vs?.find((r) => r['hybrid vs'] === 'rules recommender' && r.score === 'wrong equations')
+  const safer = vsRules?.['shown?'] === 'yes' && vsRules.difference < 0
+  const hitsMore = hyb['picks the winner'] > rules['picks the winner'] + 0.05
   return (
     <p className="faint table-note">
       Learned model: a random forest trained on {ev.n_datasets} datasets from {ev.n_systems} known
       systems. Tested on systems it had never seen, following the hybrid gave wrong equations{' '}
-      {wrong(ev.hybrid)} of the time, the rules alone {wrong('rules recommender')}, the learned
-      model alone {wrong('classifier (unseen systems)')}.{' '}
-      {vsRules?.['shown?'] === 'yes'
-        ? 'That difference from the rules held up when the test systems were resampled.'
-        : 'That difference from the rules did not hold up when the test systems were resampled, so treat both as advice.'}
+      {pct(hyb['wrong equations'])} of the time (the rules alone {pct(rules['wrong equations'])}
+      {clf && <>, the learned model alone {pct(clf['wrong equations'])}</>}).{' '}
+      {safer
+        ? 'That is safer than the rules alone, and the difference held up when the test systems were resampled.'
+        : 'Against the rules alone that difference did not hold up when the test systems were resampled.'}
+      {hitsMore && <> Where the hybrid gains is naming the exact winner: {pct(hyb['picks the winner'])} of
+        datasets, against {pct(rules['picks the winner'])} for the rules.</>}
       {' '}PySR is not in its training data.
     </p>
   )
