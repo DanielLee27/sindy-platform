@@ -216,27 +216,41 @@ def disagreements(raw, rows):
     return d[cols].sort_values(["better", "system"])
 
 
-def fit_final(labels, path=None):
-    """Train on ALL usable rows (after evaluation) and optionally save it."""
+def fit_final(labels, path=None, evaluation=None):
+    """Train on ALL usable rows (after evaluation) and optionally save it.
+    `evaluation`: the out-of-system scores, kept with the model so whatever
+    shows the model's advice can quote how well it tested."""
     rows = training_rows(labels)
     cols = feature_columns(rows)
     X = feature_matrix(rows, cols)
     cols = [c for c in cols if X[c].notna().any()]
-    clf = make_classifier().fit(X[cols], rows["winner"])
-    bundle = {"model": clf, "features": cols, "classes": list(clf.classes_)}
+    with _quiet():
+        clf = make_classifier().fit(X[cols], rows["winner"])
+    bundle = {"model": clf, "features": cols, "classes": list(clf.classes_),
+              "n_datasets": int(len(rows)), "n_systems": int(rows["system"].nunique()),
+              "evaluation": evaluation}
     if path:
         import joblib
         joblib.dump(bundle, path)
     return bundle
 
 
-def load_bundle(path=MODEL_PATH):
-    """The saved classifier bundle, or None if it has not been trained on this machine."""
-    path = Path(path)
+_loaded = {}  # path -> (mtime, bundle)
+
+
+def load_bundle(path=None):
+    """The saved classifier bundle, or None if it has not been trained on this
+    machine. Cached, and reloaded when the file changes (retraining updates a
+    running server)."""
+    path = Path(path or MODEL_PATH)
     if not path.exists():
         return None
-    import joblib
-    return joblib.load(path)
+    mtime = path.stat().st_mtime
+    hit = _loaded.get(path)
+    if hit is None or hit[0] != mtime:
+        import joblib
+        hit = _loaded[path] = (mtime, joblib.load(path))
+    return hit[1]
 
 
 def predict(t, X, var_names=None, bundle=None, fit_frac=TRAIN_FRAC):

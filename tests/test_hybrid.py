@@ -61,6 +61,67 @@ def test_bootstrap_resamples_whole_systems():
     assert lo < 0 < hi
 
 
+def _rec_for(d):
+    from engine.recommend import recommend
+    return recommend(d.t, d.X, d.var_names)
+
+
+def test_advise_picks_within_the_rules_top_three(small_bundle):
+    ds, bundle = small_bundle
+    d = ds[1]
+    rec = _rec_for(d)
+    a = hybrid.advise(d.t, d.X, d.var_names, rec, bundle)
+    ranked = [p.model for p in rec.picks if p.verdict != "unavailable"]
+    assert a["available"] and a["shortlist"] == hybrid.shortlist(ranked)
+    assert a["hybrid_pick"] in a["shortlist"]
+    assert a["hybrid_pick"] == hybrid.hybrid_pick(a["probabilities"], a["shortlist"])
+    assert a["rules_top"] == ranked[0]
+    assert a["note"]  # one sentence saying why
+
+
+def test_advise_gives_every_trained_method_a_chance(small_bundle):
+    # SINDy-trig never won in training: shown as 0, not missing; PySR is not
+    # in the training data at all, so it gets no number
+    ds, bundle = small_bundle
+    a = hybrid.advise(ds[0].t, ds[0].X, ds[0].var_names, _rec_for(ds[0]), bundle)
+    assert set(a["probabilities"]) == set(hybrid.DEFAULT_MODELS)
+    assert sum(a["probabilities"].values()) == pytest.approx(1.0)
+
+
+def test_advise_explains_when_the_learned_favourite_is_vetoed(small_bundle):
+    # rules that rank the classifier's favourite 4th: the hybrid must pick from
+    # the top 3 and say why it did not follow the classifier
+    from engine.learned import predict
+    from engine.recommend import Pick, Recommendation
+    ds, bundle = small_bundle
+    d = ds[0]
+    fav = predict(d.t, d.X, d.var_names, bundle=bundle)["pick"]
+    others = [m for m in ORDER if m != fav]
+    rec = Recommendation(picks=[Pick(m, "worth trying", 5 - i) for i, m in
+                                enumerate(others[:3] + [fav] + others[3:])],
+                         summary="", suggestion={})
+    a = hybrid.advise(d.t, d.X, d.var_names, rec, bundle)
+    assert a["classifier_pick"] == fav and a["hybrid_pick"] in others[:3]
+    assert "outside the rules' top 3" in a["note"]
+
+
+def test_advise_without_a_trained_model_says_so():
+    from engine.benchmarks import make_dataset
+    d = make_dataset("Van der Pol", noise=0.0, n_samples=1000)
+    a = hybrid.advise(d.t, d.X, d.var_names, _rec_for(d), None)
+    assert a["available"] is False and "train_recommender" in a["note"]
+
+
+def test_advise_makes_no_pick_when_the_rules_say_there_is_not_enough_data(small_bundle):
+    from engine.benchmarks import make_dataset
+    _, bundle = small_bundle
+    d = make_dataset("Van der Pol", noise=0.0, n_samples=60)  # under one oscillation
+    rec = _rec_for(d)
+    assert any(p.verdict == "not enough data" for p in rec.picks)
+    a = hybrid.advise(d.t, d.X, d.var_names, rec, bundle)
+    assert a["hybrid_pick"] is None and "not enough data" in a["note"].lower()
+
+
 def test_bootstrap_of_a_constant_is_that_constant():
     mean, lo, hi = hybrid.system_bootstrap(np.full(6, 0.25), np.repeat(["a", "b", "c"], 2), n=50)
     assert mean == lo == hi == pytest.approx(0.25)

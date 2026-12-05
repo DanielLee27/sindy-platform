@@ -25,11 +25,11 @@ is a readable formula like `dx/dt = -10x + 10y`, not a black box.
 |---|---|
 | **Front page** (`#/`) | Explains the idea and lets you play with it. A Lorenz attractor whose equations are recovered as you move a threshold slider. A playground with five systems, noise and threshold sliders. A heatmap of real benchmark results. A roadmap. The fits on this page run **in your browser** (TypeScript), with no server. |
 | **Explorer** (`#/explorer`) | One dataset, one model, one fit. Pick a demo system (or upload a CSV), set noise, pick a model and its settings, and see the recovered equations, coefficients, R² score and a simulation of the recovered model next to the data. |
-| **"Which method should I use?"** (in the Explorer) | Rules-based advice. Measures your data (noise, length, how well each library fits) and ranks every method with reasons for and against. |
+| **"Which method should I use?"** (in the Explorer) | Rules-based advice: measures your data (noise, length, how well each library fits) and ranks every method with reasons for and against. Beside it, the learned recommender's chance per method and the hybrid pick. |
 | **SINDy (suggested)** (Explorer model) and **SINDy-suggested** (Compare) | SINDy where every setting is chosen from the data by the library suggester. |
 | **Compare** (`#/compare`) | Runs several models on several datasets (systems × noise levels × seeds) in the background, scores them all the same way, and shows a comparison table and charts. |
 | **History** (`#/history`) | Every comparison run ever made, from the run store (a SQLite file). Filter, see trends, open a run, download CSV. |
-| **Learned recommender** (in progress, no UI yet) | A classifier trained on 1,098 datasets from 61 known systems to predict which method wins. It is compared with the rules recommender. |
+| **Learned recommender and hybrid pick** (in the advice panel) | A classifier trained on 929 datasets from 59 known systems predicts which method wins; the hybrid lets it choose among the rules' top 3 (`engine/hybrid.py`, results in `docs/learned_recommender.md`). |
 
 ### 1.2 The architecture in one picture
 
@@ -193,7 +193,8 @@ engine/            comparison engine
   zoo.py           61 known systems for training data
   training.py      build training data for the classifier
   labels.py        who won each dataset
-  learned.py       the classifier and its evaluation
+  learned.py       the classifier, predict() for new data, its evaluation
+  hybrid.py        the hybrid pick: classifier within the rules' top 3
 backend/           FastAPI server
 frontend/src/      React app (views, components, landing page)
 tests/             pytest tests, one file per module

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { explorerApi, type ExplorerData, type MethodPick, type Recommendation } from '../../api'
+import { explorerApi, type ExplorerData, type LearnedAdvice, type MethodPick, type Recommendation } from '../../api'
 
 const VERDICT_CLASS: Record<MethodPick['verdict'], string> = {
   recommended: 'ok',
@@ -9,6 +9,30 @@ const VERDICT_CLASS: Record<MethodPick['verdict'], string> = {
   unavailable: 'no',
 }
 
+const pct = (p: number) => `${Math.round(p * 100)}%`
+
+/** "Learned from … On systems it had never seen …": the out-of-system scores
+ * stored with the model, so the numbers always match the model in use. */
+function LearnedFootnote({ learned }: { learned: Extract<LearnedAdvice, { available: true }> }) {
+  const ev = learned.evaluation
+  if (!ev) return null
+  const s = ev.strategies
+  const wrong = (name: string) => (s[name] ? pct(s[name]['wrong equations']) : '?')
+  const vsRules = ev.hybrid_vs?.find((r) => r['hybrid vs'] === 'rules recommender' && r.score === 'wrong equations')
+  return (
+    <p className="faint table-note">
+      Learned model: a random forest trained on {ev.n_datasets} datasets from {ev.n_systems} known
+      systems. Tested on systems it had never seen, following the hybrid gave wrong equations{' '}
+      {wrong(ev.hybrid)} of the time, the rules alone {wrong('rules recommender')}, the learned
+      model alone {wrong('classifier (unseen systems)')}.{' '}
+      {vsRules?.['shown?'] === 'yes'
+        ? 'That difference from the rules held up when the test systems were resampled.'
+        : 'That difference from the rules did not hold up when the test systems were resampled, so treat both as advice.'}
+      {' '}PySR is not in its training data.
+    </p>
+  )
+}
+
 function showValue(v: unknown) {
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(+v.toPrecision(3))
   if (Array.isArray(v)) return v.length ? v.join(', ') : 'none'
@@ -16,9 +40,11 @@ function showValue(v: unknown) {
 }
 
 /**
- * Rules-based advice for the current data (POST /api/explorer/recommend):
- * which method to try and which SINDy library to use, each with its reason.
- * Read-only: it explains, the user decides.
+ * Advice for the current data (POST /api/explorer/recommend): the rules'
+ * ranking (which method to try and which SINDy library to use, each with its
+ * reason) and, beside it, the learned model's chance per method and the
+ * hybrid pick (the learned model's favourite among the rules' top 3).
+ * Where the two disagree, both are shown. Read-only: it explains, the user decides.
  */
 export default function AdvicePanel({ data, dataKey }: { data: ExplorerData | null; dataKey: string | null }) {
   const [rec, setRec] = useState<Recommendation | null>(null)
@@ -26,6 +52,7 @@ export default function AdvicePanel({ data, dataKey }: { data: ExplorerData | nu
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const learned = rec?.learned
 
   const ask = async () => {
     if (!data) return
@@ -50,7 +77,7 @@ export default function AdvicePanel({ data, dataKey }: { data: ExplorerData | nu
       {!rec && !error && (
         <p className="faint metric-desc">
           Measures the data (noise, sampling, how well each library fits) and ranks every method with
-          reasons for and against. Rules only, no ground truth.
+          reasons for and against, next to a model trained on past runs. No ground truth.
         </p>
       )}
       {error && <div className="error-box">{error}</div>}
@@ -58,13 +85,43 @@ export default function AdvicePanel({ data, dataKey }: { data: ExplorerData | nu
         <>
           {recKey !== dataKey && <div className="banner warn" role="status">The data changed since this advice. Ask again to update it.</div>}
           <p className="advice-summary">{rec.summary}</p>
+          <div className={`learned-box ${learned?.available && learned.hybrid_pick && learned.classifier_pick !== learned.rules_top ? 'differs' : ''}`}>
+            {learned?.available ? (
+              <>
+                <div className="learned-head">
+                  <span className="learned-label">Hybrid pick</span>
+                  <b>{learned.hybrid_pick ?? 'none'}</b>
+                  {learned.hybrid_pick && learned.classifier_pick !== learned.rules_top && (
+                    <span className="verdict maybe">rules and learned model disagree</span>
+                  )}
+                </div>
+                <p>{learned.note}</p>
+              </>
+            ) : (
+              <p className="faint">{learned?.note ?? 'No learned model.'}</p>
+            )}
+          </div>
+          <div className="advice-cols faint" aria-hidden="true">
+            <span>Rules' ranking</span>
+            {learned?.available && <span className="learned-chance">learned: chance to win</span>}
+            <span className="verdict-slot">rules' verdict</span>
+          </div>
           <ol className="advice-picks">
             {rec.picks.map((p) => (
               <li key={p.model}>
                 <button className="advice-row" aria-expanded={open === p.model}
                   onClick={() => setOpen(open === p.model ? null : p.model)}>
-                  <span className="advice-model">{p.model}</span>
-                  <span className={`verdict ${VERDICT_CLASS[p.verdict]}`}>{p.verdict}</span>
+                  <span className="advice-model">
+                    {p.model}
+                    {learned?.available && learned.hybrid_pick === p.model && <span className="hybrid-tag">hybrid pick</span>}
+                  </span>
+                  {learned?.available && (
+                    <span className="learned-chance"
+                      title={p.model in learned.probabilities ? 'Chance this method wins, according to the learned model' : 'Not in the learned model’s training data'}>
+                      {p.model in learned.probabilities ? pct(learned.probabilities[p.model]) : '–'}
+                    </span>
+                  )}
+                  <span className="verdict-slot"><span className={`verdict ${VERDICT_CLASS[p.verdict]}`}>{p.verdict}</span></span>
                 </button>
                 {open === p.model && (
                   <div className="advice-reasons">
@@ -88,6 +145,7 @@ export default function AdvicePanel({ data, dataKey }: { data: ExplorerData | nu
               </li>
             ))}
           </ol>
+          {learned?.available && <LearnedFootnote learned={learned} />}
           <p className="faint table-note">
             To run the suggested library here, pick "SINDy (suggested)" as the model. To test the
             advice, run SINDy-suggested and the other methods side by side in Compare.

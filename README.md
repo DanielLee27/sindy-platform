@@ -54,10 +54,14 @@ views, covering everything the Streamlit pages do:
   its own parameters, noise, duration and seed) or an uploaded CSV, then
   inspect the equations next to the truth, R² and sparsity, phase portraits,
   trajectories, a forward simulation of the recovered model, and the
-  coefficient matrix. **Which method should I use?** gives rules-based
-  advice for the current data: every method ranked with reasons for and
-  against, and a SINDy library suggested for this data with a reason per
-  setting.
+  coefficient matrix. **Which method should I use?** gives advice for the
+  current data: every method ranked by rules, with reasons for and against,
+  and a SINDy library suggested for this data with a reason per setting.
+  Beside it, a model trained on past runs gives each method's chance to win,
+  and a **hybrid pick** (the learned model's favourite among the rules' top
+  3) says which to try first; where the two disagree, both are shown. The
+  learned model is built locally with `scripts/build_training_data.py` then
+  `scripts/train_recommender.py` (results in `docs/learned_recommender.md`).
 - **Compare** (`#/compare`): pick one or more systems, noise levels and
   sampling intervals, the number of seeds and samples, and the models; the
   grid runs through the engine as a background job. Results show every score
@@ -94,7 +98,7 @@ Runs are appended to `results/runs.sqlite` (git-ignored).
 | Folder | What it holds |
 |---|---|
 | `pipeline/` | single-fit SINDy pipeline: data, preprocessing, models, plots, demo systems |
-| `engine/` | comparison engine: candidates (SINDy-poly/trig/poly+trig, SINDy-weak, SINDy-ensemble, PySR), metrics, harness, benchmark generator, run store, CLI; `suggest.py` (rules-based library suggester), `recommend.py` (rules-based model recommender), `stls.py` (normalized-column STLSQ) |
+| `engine/` | comparison engine: candidates (SINDy-poly/trig/poly+trig, SINDy-weak, SINDy-ensemble, PySR), metrics, harness, benchmark generator, run store, CLI; `suggest.py` (rules-based library suggester), `recommend.py` (rules-based model recommender), `learned.py` + `hybrid.py` (learned recommender and the hybrid pick), `stls.py` (normalized-column STLSQ) |
 | `docs/` | `suggester_validation.md`: how the suggester did on the benchmark systems, failures included |
 | `views/` | Streamlit pages (`app.py` is only the page router) |
 | `backend/` | FastAPI app: HTTP + JSON over the engine, no science of its own |

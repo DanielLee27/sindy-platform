@@ -400,4 +400,37 @@ export interface Recommendation {
     warnings: string[]
     diagnostics: Record<string, number | boolean>
   }
+  learned: LearnedAdvice
 }
+
+/** Out-of-system test scores of one strategy (scripts/train_recommender.py). */
+export interface StrategyScores {
+  'picks the winner': number
+  'picks a contender': number
+  'capped extra coef error': number
+  'wrong equations': number
+}
+
+/** engine/hybrid.py advise(): the trained classifier's view and the hybrid pick. */
+export type LearnedAdvice =
+  | { available: false; note: string }
+  | {
+      available: true
+      note: string
+      probabilities: Record<string, number>  // chance each method wins; PySR is not in the training data
+      classifier_pick: string
+      confidence: number
+      rules_top: string | null
+      shortlist: string[]                    // the rules' top 3 the hybrid chooses from
+      hybrid_pick: string | null             // null when the rules say there is not enough data
+      n_datasets: number | null
+      n_systems: number | null
+      evaluation: {
+        strategies: Record<string, StrategyScores>
+        hybrid: string
+        // hybrid minus each other strategy, 95% interval from resampling systems
+        hybrid_vs: { 'hybrid vs': string; score: string; difference: number; '95% interval': string; 'shown?': string }[]
+        n_systems: number
+        n_datasets: number
+      } | null
+    }

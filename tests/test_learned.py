@@ -89,20 +89,24 @@ def test_leave_one_system_out_probabilities_agree_with_its_picks():
     assert (proba.idxmax(axis=1).to_numpy() == pred).all()
 
 
-# --- asking the trained classifier about new data -------------------------------
+# --- asking the trained classifier about new data (small_bundle: conftest.py) ---
 
-@pytest.fixture(scope="module")
-def small_bundle():
-    """A classifier trained on two real datasets, so predict() is tested
-    without the (gitignored) model file from scripts/train_recommender.py."""
-    from engine.benchmarks import make_dataset
-    from engine.training import dataset_features
-    ds = [make_dataset("Lorenz", noise=0.0, n_samples=1000),
-          make_dataset("Van der Pol", noise=0.05, n_samples=1000)]
-    rows = [{"system": d.system, "winner": w, "nothing_works": False, **dataset_features(d)}
-            for d, w in zip(ds, ["SINDy-poly", "SINDy-weak"])]
-    lab = pd.DataFrame(rows + rows)  # two rows per class
-    return ds, learned.fit_final(lab)
+def test_bundle_records_what_it_was_trained_on(small_bundle):
+    _, bundle = small_bundle
+    assert bundle["n_datasets"] == 4 and bundle["n_systems"] == 2
+
+
+def test_load_bundle_reloads_when_the_file_changes(tmp_path, small_bundle):
+    import joblib
+    _, bundle = small_bundle
+    path = tmp_path / "clf.joblib"
+    assert learned.load_bundle(path) is None
+    joblib.dump({**bundle, "evaluation": {"tag": 1}}, path)
+    assert learned.load_bundle(path)["evaluation"] == {"tag": 1}
+    joblib.dump({**bundle, "evaluation": {"tag": 2}}, path)
+    import os
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))
+    assert learned.load_bundle(path)["evaluation"] == {"tag": 2}
 
 
 def test_predict_measures_the_same_features_as_training(small_bundle):
