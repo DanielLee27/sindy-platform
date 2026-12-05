@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 results/
+
+# personal drafts kept out of the public repo
+SINDy_followup_thesis.pdf
