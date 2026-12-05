@@ -50,3 +50,88 @@ def test_leave_one_system_out_never_trains_on_the_test_system():
                         "winner": np.repeat(["A", "B", "C"], 10)})
     pred = learned.leave_one_system_out(lab)
     assert not np.any(pred == lab["winner"].to_numpy())
+
+
+def _fake_raw():
+    """3 systems x 4 datasets x 3 methods, errors chosen so scores can be hand-computed:
+    SINDy-poly blows up (error 2) on k=0, is mediocre (0.5) on k=1, exact on k=2, 3."""
+    rng = np.random.default_rng(0)
+    recs = []
+    for s in range(3):
+        for k in range(4):
+            errs = {"SINDy-poly": [2.0, 0.5, 0.0, 0.0][k], "SINDy-weak": [0.0, 0.0, 0.3, 0.3][k],
+                    "SINDy-suggested": 0.05}
+            for m, e in errs.items():
+                recs.append({"dataset_id": f"s{s}-{k}", "system": f"s{s}", "model_name": m,
+                             "status": "ok", "coef_error": e, "fit_seconds": 1.0,
+                             "f_a": rng.normal(), "f_b": float(k), "rules_top": "SINDy-suggested",
+                             "rules_points_SINDy-poly": 0, "rules_points_SINDy-weak": 1,
+                             "rules_points_SINDy-suggested": 3})
+    return pd.DataFrame(recs)
+
+
+def test_evaluate_scores_capped_error_and_wrong_equations():
+    raw = _fake_raw()
+    table, rows = learned.evaluate(raw, L.label_all(raw))
+    poly = table.set_index("strategy").loc["always SINDy-poly"]
+    assert poly["wrong equations"] == pytest.approx(3 / 12)  # the three k=0 datasets
+    # k=0: min(2,1) - 0 = 1; k=1: 0.5 - 0; k=2,3: 0
+    assert poly["capped extra coef error"] == pytest.approx((3 * 1.0 + 3 * 0.5) / 12)
+    assert "hybrid: classifier within rules' top 3" in set(table["strategy"])
+    assert set(rows["hybrid_pick"]) <= {"SINDy-poly", "SINDy-weak", "SINDy-suggested"}
+
+
+def test_leave_one_system_out_probabilities_agree_with_its_picks():
+    raw = _fake_raw()
+    rows = learned.training_rows(L.label_all(raw))
+    pred, proba = learned.leave_one_system_out(rows, proba=True)
+    assert np.allclose(proba.sum(axis=1), 1.0)
+    assert (proba.idxmax(axis=1).to_numpy() == pred).all()
+
+
+# --- asking the trained classifier about new data -------------------------------
+
+@pytest.fixture(scope="module")
+def small_bundle():
+    """A classifier trained on two real datasets, so predict() is tested
+    without the (gitignored) model file from scripts/train_recommender.py."""
+    from engine.benchmarks import make_dataset
+    from engine.training import dataset_features
+    ds = [make_dataset("Lorenz", noise=0.0, n_samples=1000),
+          make_dataset("Van der Pol", noise=0.05, n_samples=1000)]
+    rows = [{"system": d.system, "winner": w, "nothing_works": False, **dataset_features(d)}
+            for d, w in zip(ds, ["SINDy-poly", "SINDy-weak"])]
+    lab = pd.DataFrame(rows + rows)  # two rows per class
+    return ds, learned.fit_final(lab)
+
+
+def test_predict_measures_the_same_features_as_training(small_bundle):
+    # training measured the suggester's features on the first 80% (the part the
+    # models were fitted on); predicting on all rows would shift every sg_* input
+    from engine.training import dataset_features
+    ds, bundle = small_bundle
+    d = ds[0]
+    out = learned.predict(d.t, d.X, d.var_names, bundle=bundle)
+    assert out["features"] == pytest.approx(dataset_features(d), nan_ok=True)
+
+
+def test_predict_gives_a_probability_per_trained_method(small_bundle):
+    ds, bundle = small_bundle
+    out = learned.predict(ds[1].t, ds[1].X, ds[1].var_names, bundle=bundle)
+    assert set(out["probabilities"]) == {"SINDy-poly", "SINDy-weak"}
+    assert sum(out["probabilities"].values()) == pytest.approx(1.0)
+    assert out["pick"] == max(out["probabilities"], key=out["probabilities"].get)
+    assert out["confidence"] == out["probabilities"][out["pick"]]
+
+
+def test_predict_fills_in_a_feature_the_data_cannot_give(small_bundle):
+    ds, bundle = small_bundle
+    bundle = {**bundle, "features": bundle["features"] + ["sg_from_a_newer_suggester"]}
+    # the forest was trained without it, so refit with that column all-NaN-free
+    lab_cols = bundle["features"]
+    X = pd.DataFrame([[1.0] * len(lab_cols), [2.0] * len(lab_cols)], columns=lab_cols)
+    bundle["model"] = learned.make_classifier().fit(learned.feature_matrix(X, lab_cols),
+                                                     ["SINDy-poly", "SINDy-weak"])
+    out = learned.predict(ds[0].t, ds[0].X, ds[0].var_names, bundle=bundle)
+    assert "sg_from_a_newer_suggester" in out["missing_features"]
+    assert sum(out["probabilities"].values()) == pytest.approx(1.0)

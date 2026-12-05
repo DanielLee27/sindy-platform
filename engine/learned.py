@@ -16,10 +16,21 @@ Honesty rules this module enforces:
     the winner on that dataset. The rules recommender's top pick and two
     fixed baselines are scored the same way.
 """
+import contextlib
+import warnings
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 RANDOM_STATE = 0
+HYBRID = "hybrid: classifier within rules' top 3"
+# Where scripts/train_recommender.py saves the final model (gitignored: it is
+# rebuilt from results/training/runs.jsonl, which is gitignored too).
+MODEL_PATH = Path(__file__).resolve().parent.parent / "results" / "training" / "classifier.joblib"
+# Training measured the suggester's features on this leading fraction of each
+# dataset (make_dataset / make_zoo_dataset's train_frac); predict() does the same.
+TRAIN_FRAC = 0.8
 
 
 def feature_columns(labels):
@@ -54,21 +65,48 @@ def training_rows(labels, drop_nothing_works=True):
     return labels[keep].reset_index(drop=True)
 
 
-def leave_one_system_out(labels, make=make_classifier):
-    """Out-of-system predictions for every row of `labels` (training_rows)."""
+@contextlib.contextmanager
+def _quiet():
+    """The forest's threads warn on every call with this joblib/scikit-learn pair
+    ("sklearn.utils.parallel.delayed should be used with ..."); harmless, and it
+    floods the output (18 MB for one leave-one-system-out run)."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*sklearn.utils.parallel.delayed.*")
+        yield
+
+
+def leave_one_system_out(labels, make=make_classifier, proba=False):
+    """Out-of-system predictions for every row of `labels` (training_rows);
+    with proba=True also each row's class probabilities (DataFrame)."""
     X = feature_matrix(labels, feature_columns(labels))
     X = X.loc[:, X.notna().any()]           # all-NaN columns can't be imputed
     y = labels["winner"].to_numpy()
     groups = labels["system"].to_numpy()
-    pred = np.empty(len(labels), dtype=object)
-    for g in np.unique(groups):
-        test = groups == g
-        if len(np.unique(y[~test])) < 2:     # one class left: predict it
-            pred[test] = y[~test][0]
-            continue
-        clf = make().fit(X[~test], y[~test])
-        pred[test] = clf.predict(X[test])
-    return pred
+    P = pd.DataFrame(0.0, index=labels.index, columns=sorted(np.unique(y)))
+    with _quiet():
+        for g in np.unique(groups):
+            test = groups == g
+            if len(np.unique(y[~test])) < 2:     # one class left: predict it
+                P.loc[test, y[~test][0]] = 1.0
+                continue
+            clf = make().fit(X[~test], y[~test])
+            P.loc[test, list(clf.classes_)] = clf.predict_proba(X[test])
+    pred = P.idxmax(axis=1).to_numpy(dtype=object)  # = the forest's predict()
+    return (pred, P) if proba else pred
+
+
+def hybrid_picks(rows, proba):
+    """engine.hybrid's pick for every row: the classifier's out-of-system
+    probabilities, within the rules' top methods rebuilt from their stored points."""
+    from engine.hybrid import hybrid_pick, ranking_from_points, shortlist
+    from engine.recommend import method_order
+    order = method_order()
+    pcols = [c for c in rows.columns if c.startswith("rules_points_")]
+    picks = []
+    for i, r in rows.iterrows():
+        points = {c[len("rules_points_"):]: r[c] for c in pcols}
+        picks.append(hybrid_pick(proba.loc[i].to_dict(), shortlist(ranking_from_points(points, order))))
+    return np.array(picks, dtype=object)
 
 
 def regret(raw, labels, picks):
@@ -89,18 +127,35 @@ def regret(raw, labels, picks):
     return np.array(err, float), np.array(secs, float)
 
 
+def pick_errors(raw, rows, picks):
+    """Coefficient error of each pick; a failed or missing fit gives no
+    equations, so it counts as CAP (the error of an empty model)."""
+    from engine.hybrid import CAP
+    e, _ = regret(raw, rows, picks)
+    err = e + rows["winner_error"].to_numpy(float)
+    return np.where(np.isnan(err), CAP, err)
+
+
 def evaluate(raw, labels):
-    """Score classifier (out-of-system), rules, and fixed baselines on the same rows."""
+    """Score classifier (out-of-system), rules, the hybrid and fixed baselines
+    on the same rows. Returns (table, rows with each strategy's pick)."""
+    from engine.hybrid import CAP, TOP_K, capped_extra
     rows = training_rows(labels)
+    clf_pick, proba = leave_one_system_out(rows, proba=True)
+    hyb = hybrid_picks(rows, proba)
     strategies = {
-        "classifier (unseen systems)": leave_one_system_out(rows),
+        "classifier (unseen systems)": clf_pick,
         "rules recommender": rows["rules_top"].to_numpy(),
+        HYBRID: hyb,
         "always SINDy-poly": np.array(["SINDy-poly"] * len(rows), dtype=object),
+        "always SINDy-weak": np.array(["SINDy-weak"] * len(rows), dtype=object),
         "always SINDy-suggested": np.array(["SINDy-suggested"] * len(rows), dtype=object),
     }
+    assert HYBRID.endswith(f"top {TOP_K}")
     table = []
     for name, picks in strategies.items():
         e, s = regret(raw, rows, picks)
+        err = pick_errors(raw, rows, picks)
         table.append({"strategy": name,
                       "picks the winner": float(np.mean(picks == rows["winner"].to_numpy())),
                       # near-ties are common (several methods exact on clean
@@ -110,9 +165,40 @@ def evaluate(raw, labels):
                       "median extra coef error": float(np.nanmedian(e)),
                       "mean extra coef error": float(np.nanmean(e)),
                       "worst extra coef error": float(np.nanmax(e)),
+                      # errors above CAP are all "wrong equations"; uncapped,
+                      # a few blow-ups (100+) decide the mean
+                      "capped extra coef error": float(np.mean(
+                          capped_extra(err, rows["winner_error"]))),
+                      "wrong equations": float(np.mean(err >= CAP)),
                       "mean extra seconds": float(np.nanmean(s))})
-    rows = rows.assign(classifier_pick=strategies["classifier (unseen systems)"])
+    rows = rows.assign(classifier_pick=clf_pick, classifier_confidence=proba.max(axis=1).to_numpy(),
+                       hybrid_pick=hyb)
     return pd.DataFrame(table), rows
+
+
+def compare_to_hybrid(raw, rows, n=2000):
+    """
+    Hybrid minus each other strategy, per dataset, averaged, with a 95%
+    interval from resampling whole systems (engine.hybrid.system_bootstrap).
+    Negative = the hybrid is better. An interval that spans 0 is not a
+    demonstrated difference.
+    """
+    from engine.hybrid import CAP, capped_extra, system_bootstrap
+    w = rows["winner_error"]
+    others = {"rules recommender": rows["rules_top"].to_numpy(),
+              "classifier (unseen systems)": rows["classifier_pick"].to_numpy(),
+              "always SINDy-suggested": np.array(["SINDy-suggested"] * len(rows), dtype=object)}
+    h_err = pick_errors(raw, rows, rows["hybrid_pick"].to_numpy())
+    out = []
+    for name, picks in others.items():
+        o_err = pick_errors(raw, rows, picks)
+        for score, diff in [("capped extra coef error", capped_extra(h_err, w) - capped_extra(o_err, w)),
+                            ("wrong equations", (h_err >= CAP).astype(float) - (o_err >= CAP))]:
+            mean, lo, hi = system_bootstrap(diff, rows["system"], n=n)
+            out.append({"hybrid vs": name, "score": score, "difference": mean,
+                        "95% interval": f"[{lo:+.3f}, {hi:+.3f}]",
+                        "shown?": "yes" if hi < 0 or lo > 0 else "no (spans 0)"})
+    return pd.DataFrame(out)
 
 
 def disagreements(raw, rows):
@@ -142,6 +228,43 @@ def fit_final(labels, path=None):
         import joblib
         joblib.dump(bundle, path)
     return bundle
+
+
+def load_bundle(path=MODEL_PATH):
+    """The saved classifier bundle, or None if it has not been trained on this machine."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    import joblib
+    return joblib.load(path)
+
+
+def predict(t, X, var_names=None, bundle=None, fit_frac=TRAIN_FRAC):
+    """
+    Ask the classifier which method will win on this data.
+
+    Returns {"probabilities": {method: p}, "pick", "confidence", "features",
+    "missing_features"}. A feature the model was trained on but this data
+    does not give is filled in by the model's imputer with its training
+    median, and listed. That is normal for some: the suggester's sin/cos
+    diagnostics (…+trig) exist only for data with angle-like or periodic
+    variables, and training filled them in the same way.
+    """
+    from engine.training import data_features
+    if bundle is None:
+        bundle = load_bundle()
+        if bundle is None:
+            raise FileNotFoundError(f"No trained classifier at {MODEL_PATH}; "
+                                    "run scripts/train_recommender.py")
+    cols = bundle["features"]
+    feats = data_features(t, X, var_names, fit_rows=int(round(fit_frac * len(X))))
+    row = pd.DataFrame([feats]).reindex(columns=cols)
+    with _quiet():
+        p = bundle["model"].predict_proba(feature_matrix(row, cols))[0]
+    probs = {str(m): float(v) for m, v in zip(bundle["model"].classes_, p)}
+    pick = max(probs, key=probs.get)
+    return {"probabilities": probs, "pick": pick, "confidence": probs[pick],
+            "features": feats, "missing_features": [c for c in cols if c not in feats]}
 
 
 def importances(bundle):
