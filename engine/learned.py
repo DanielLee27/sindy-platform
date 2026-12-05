@@ -95,6 +95,45 @@ def leave_one_system_out(labels, make=make_classifier, proba=False):
     return (pred, P) if proba else pred
 
 
+def rules_points_from_features(features):
+    """
+    The rules recommender's points per trained method, recomputed from one
+    dataset's stored features. The rules read only the suggester's
+    measurements (engine.recommend._facts), all stored with the sg_ prefix,
+    so a rule change can be evaluated on the training data without re-running
+    any fits. tests/test_learned.py checks this equals recommend() itself.
+    """
+    from types import SimpleNamespace
+
+    from engine.recommend import _facts, _rules
+    from engine.training import DEFAULT_MODELS
+
+    def ok(v):
+        return v is not None and not (isinstance(v, float) and np.isnan(v))
+    diag = {k[3:]: v for k, v in features.items() if k.startswith("sg_") and ok(v)}
+    s = SimpleNamespace(diagnostics=diag,
+                        config={"library": "poly+trig" if diag.get("trig") else "poly",
+                                "degree": int(diag.get("degree", 3))})
+    f = _facts(s)
+    return {m: _rules(m, f, None)[0] for m in DEFAULT_MODELS}
+
+
+def rescore_rules(rows):
+    """rules_points_* and rules_top recomputed with the CURRENT rules (the
+    stored ones are from the rules at training time)."""
+    from engine.hybrid import ranking_from_points, shortlist
+    from engine.recommend import method_order
+    order = method_order()
+    rows = rows.copy()
+    fcols = [c for c in rows.columns if c.startswith("sg_")]
+    for i, r in rows.iterrows():
+        points = rules_points_from_features(r[fcols].to_dict())
+        for m, p in points.items():
+            rows.at[i, f"rules_points_{m}"] = p
+        rows.at[i, "rules_top"] = shortlist(ranking_from_points(points, order))[0]
+    return rows
+
+
 def hybrid_picks(rows, proba):
     """engine.hybrid's pick for every row: the classifier's out-of-system
     probabilities, within the rules' top methods rebuilt from their stored points."""
@@ -136,11 +175,15 @@ def pick_errors(raw, rows, picks):
     return np.where(np.isnan(err), CAP, err)
 
 
-def evaluate(raw, labels):
+def evaluate(raw, labels, rescore=True):
     """Score classifier (out-of-system), rules, the hybrid and fixed baselines
-    on the same rows. Returns (table, rows with each strategy's pick)."""
+    on the same rows. Returns (table, rows with each strategy's pick).
+    rescore: score the rules as they are NOW (rescore_rules), not as they
+    were when the training data were built."""
     from engine.hybrid import CAP, TOP_K, capped_extra
     rows = training_rows(labels)
+    if rescore:
+        rows = rescore_rules(rows)
     clf_pick, proba = leave_one_system_out(rows, proba=True)
     hyb = hybrid_picks(rows, proba)
     strategies = {

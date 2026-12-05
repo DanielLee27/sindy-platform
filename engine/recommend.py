@@ -8,9 +8,10 @@ variable looks like an angle) and ranks every registered method with plain
 reasons for and against it. Nothing is learned: each rule below encodes what
 we measured about when a method works, and says where that came from.
 
-The rules always give their reasons and never decide silently. A learned
-recommender (trained on the run store) is planned for later; when it exists it
-should be shown NEXT TO these rules, not instead of them.
+The rules always give their reasons and never decide silently. The learned
+recommender (engine/learned.py) and the hybrid pick (engine/hybrid.py) are
+shown NEXT TO these rules, not instead of them; the hybrid chooses among
+these rules' top 3, so a rule change moves it too.
 
 Sources for the rules:
   * the CANDIDATES comments in engine/candidates.py (measured on the five
@@ -19,7 +20,9 @@ Sources for the rules:
   * the follow-up study's noise-floor finding (recovery collapses between 10%
     and 50% relative noise once scaling is handled),
   * the recorded runs on the front page (PySR is erratic under noise: perfect
-    on clean Lotka-Volterra, 0 term F1 once any noise is added).
+    on clean Lotka-Volterra, 0 term F1 once any noise is added),
+  * the learned recommender's training zoo (61 systems; the SINDy-weak rule's
+    degree terms, docs/learned_recommender.md).
 """
 from dataclasses import asdict, dataclass, field
 
@@ -46,6 +49,15 @@ MISFIT_UNEXPLAINED = 0.05
 # noisy data a misfit cannot be told apart from noise.
 MISFIT_MAX_NOISE = 0.002
 SIGMA_MIN_FRAGILE = 1e-4  # weak form lost on Lotka-Volterra, whose library is near-degenerate
+
+# SINDy-weak against SINDy-suggested on the learned recommender's training zoo
+# (59 systems, 929 datasets; docs/learned_recommender.md, "SINDy-weak rule"),
+# split by the degree the suggester picks. "Wrong" = coefficient error >= 1.
+# The rule (+2 when degree >= 3, -1 at >= 5% noise when degree <= 2) was
+# chosen on half of the systems and checked on the other half.
+WEAK_CUBIC_WRONG, WEAK_CUBIC_SUGGESTED_WRONG = "2%", "10%"              # degree >= 3: 192 datasets, 21 systems
+WEAK_LOW_DEGREE_WRONG, WEAK_LOW_DEGREE_SUGGESTED_WRONG = "15%", "3%"    # degree <= 2: 652 datasets, 45 systems
+WEAK_CLEAN_CLOSE, WEAK_CLEAN_SUGGESTED_CLOSE = "73%", "90%"             # <= 1% noise: within the win tolerance
 
 # verdict cut-offs on the summed points
 RECOMMENDED = 3
@@ -153,6 +165,11 @@ def _rules(name, f, suggestion):
                    "near zero on every benchmark except the pendulum. Keep it as a contrast.")
 
     elif name == "SINDy-weak":
+        # Its library is fixed at degree 3 (engine/candidates_extra.py), so how
+        # well it fits depends on the degree the data need (suggester's choice)
+        # more than on noise; measured on the training zoo, see WEAK_* above.
+        cubic = not f["trig"] and f["degree"] >= 3
+        low_degree = not f["trig"] and f["degree"] <= 2
         if noise >= NOISE_MID:
             pts += 3
             pro.append(f"Estimated noise is {noise:.0%}. Weak form never differentiates the data, "
@@ -161,9 +178,23 @@ def _rules(name, f, suggestion):
         elif noise > NOISE_LOW:
             pts += 1
             pro.append(f"Some noise ({noise:.1%}); weak form is the noise-robust option.")
-        else:
-            con.append("On clean data it ties with derivative-based SINDy, so it adds cost "
-                       "without a gain.")
+        elif not cubic:
+            con.append("On clean data SINDy-suggested landed close to the best fit more often "
+                       f"({WEAK_CLEAN_SUGGESTED_CLOSE} vs {WEAK_CLEAN_CLOSE} of clean training "
+                       "datasets) and is faster.")
+        if cubic:
+            pts += 2
+            pro.append(f"The suggester chose degree {f['degree']} for this data, which weak form's "
+                       "fixed degree-3 library covers: where the suggester chose degree 3 or more "
+                       f"in the training data, weak form gave wrong equations on {WEAK_CUBIC_WRONG} "
+                       f"of datasets vs {WEAK_CUBIC_SUGGESTED_WRONG} for SINDy-suggested.")
+        elif low_degree:
+            if noise >= NOISE_MID:
+                pts -= 1
+            con.append(f"The suggester finds degree {f['degree']} enough, but weak form always "
+                       "uses degree 3: where the suggester chose degree 2 or less in the training "
+                       f"data, weak form's extra columns gave wrong equations on {WEAK_LOW_DEGREE_WRONG} "
+                       f"of datasets vs {WEAK_LOW_DEGREE_SUGGESTED_WRONG} for SINDy-suggested.")
         if f["uneven"]:
             pts += 1
             pro.append("Sampling is uneven; integrals cope with that better than finite differences.")

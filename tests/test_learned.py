@@ -72,13 +72,28 @@ def _fake_raw():
 
 def test_evaluate_scores_capped_error_and_wrong_equations():
     raw = _fake_raw()
-    table, rows = learned.evaluate(raw, L.label_all(raw))
+    # hand-made rows carry no suggester measurements, so keep their stored rules points
+    table, rows = learned.evaluate(raw, L.label_all(raw), rescore=False)
     poly = table.set_index("strategy").loc["always SINDy-poly"]
     assert poly["wrong equations"] == pytest.approx(3 / 12)  # the three k=0 datasets
     # k=0: min(2,1) - 0 = 1; k=1: 0.5 - 0; k=2,3: 0
     assert poly["capped extra coef error"] == pytest.approx((3 * 1.0 + 3 * 0.5) / 12)
     assert "hybrid: classifier within rules' top 3" in set(table["strategy"])
     assert set(rows["hybrid_pick"]) <= {"SINDy-poly", "SINDy-weak", "SINDy-suggested"}
+
+
+def test_rules_rescored_from_stored_features_match_the_live_rules():
+    # the evaluation rescores the rules from each dataset's stored features, so
+    # a rule change is evaluated without re-running fits; that must give
+    # exactly what recommend() gives on the data itself
+    from engine.benchmarks import make_dataset
+    from engine.recommend import recommend
+    from engine.training import DEFAULT_MODELS, dataset_features
+    for system, noise in [("Van der Pol", 0.05), ("Pendulum", 0.0)]:
+        d = make_dataset(system, noise=noise, n_samples=1000)
+        rec = recommend(d.t_train, d.X_train, d.var_names)
+        live = {p.model: p.points for p in rec.picks if p.model in DEFAULT_MODELS}
+        assert learned.rules_points_from_features(dataset_features(d)) == live
 
 
 def test_leave_one_system_out_probabilities_agree_with_its_picks():
