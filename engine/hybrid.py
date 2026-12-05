@@ -49,6 +49,48 @@ def hybrid_pick(probabilities, shortlist_):
                key=lambda im: (probabilities.get(im[1], 0.0), -im[0]))[1]
 
 
+def advise(t, X, var_names, rec, bundle):
+    """
+    The learned half of the Explorer's advice, next to the rules' `rec`
+    (engine.recommend.recommend on the same data): the classifier's chance
+    that each method wins, the rules' shortlist, the hybrid's pick and one
+    sentence saying how it was reached. `bundle`: engine.learned.load_bundle().
+    """
+    if bundle is None:
+        return {"available": False,
+                "note": "No learned model on this machine yet: run "
+                        "scripts/build_training_data.py, then scripts/train_recommender.py."}
+    from engine.learned import predict
+    out = predict(t, X, var_names, bundle=bundle)
+    probs = {m: out["probabilities"].get(m, 0.0) for m in DEFAULT_MODELS}
+    ranked = [p.model for p in rec.picks if p.verdict != "unavailable"]
+    short = shortlist(ranked)
+    clf, rules_top = out["pick"], (short[0] if short else None)
+    base = {"available": True, "probabilities": probs, "classifier_pick": clf,
+            "confidence": out["confidence"], "rules_top": rules_top, "shortlist": short,
+            "n_datasets": bundle.get("n_datasets"), "n_systems": bundle.get("n_systems"),
+            "evaluation": bundle.get("evaluation")}
+    if any(p.verdict == "not enough data" for p in rec.picks):
+        return {**base, "hybrid_pick": None,
+                "note": "Not enough data for any recommendation (see the rules' summary); "
+                        f"for what it is worth, the learned model leans to {clf}."}
+    pick = hybrid_pick(probs, short)
+    if clf == rules_top:
+        note = f"The learned model agrees with the rules: {clf} ({probs[clf]:.0%} likely to win)."
+    elif clf in short:
+        verdict = next((p.verdict for p in rec.picks if p.model == clf), "")
+        rank = ["first", "second", "third"][short.index(clf)] if short.index(clf) < 3             else f"number {short.index(clf) + 1}"
+        note = (f"The learned model prefers {clf} ({probs[clf]:.0%} likely to win) over the "
+                f"rules' first choice, {rules_top}. The rules rank {clf} {rank} "
+                f"(verdict: {verdict}), inside the top {len(short)} the hybrid chooses from, "
+                "so it goes with the learned model.")
+    else:
+        note = (f"The learned model's favourite, {clf}, is outside the rules' top {len(short)}, "
+                f"so the hybrid takes its favourite among those: {pick} "
+                f"({probs[pick]:.0%} likely to win).")
+    return {**base, "hybrid_pick": pick, "note": note}
+
+
 def capped_extra(err, winner_err, cap=CAP):
     """How much worse than the winner, counting any error above `cap` as `cap`."""
     return np.minimum(np.asarray(err, float), cap) - np.minimum(np.asarray(winner_err, float), cap)

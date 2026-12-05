@@ -23,6 +23,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.serialize import clean
+from engine.hybrid import advise
+from engine.learned import load_bundle
 from engine.recommend import recommend
 from pipeline.loader import load_csv
 from pipeline.registry import MODELS
@@ -230,9 +232,11 @@ def fit(req: FitRequest):
 @router.post("/recommend")
 def recommend_methods(req: RecommendRequest):
     """
-    Rules-based advice for this data: a suggested SINDy library (each setting
-    with its reason) and every comparison method ranked with reasons for and
-    against. Uses the data only, never the true equations.
+    Advice for this data: the rules (a suggested SINDy library, each setting
+    with its reason, and every comparison method ranked with reasons for and
+    against) plus, under "learned", the trained classifier's chance per method
+    and the hybrid pick (engine.hybrid). Uses the data only, never the true
+    equations.
     """
     t, X, var_names, _ = _load(req.data)
     if X.ndim != 2:
@@ -245,4 +249,11 @@ def recommend_methods(req: RecommendRequest):
         rec = recommend(t, X, var_names)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(422, f"Recommendation failed: {type(exc).__name__}: {exc}")
-    return clean(rec.to_dict())
+    # The learned model's view and the hybrid pick (engine.hybrid.advise).
+    # Its failure must never cost the user the rules' advice.
+    try:
+        learned_advice = advise(t, X, var_names, rec, load_bundle())
+    except Exception as exc:  # noqa: BLE001
+        learned_advice = {"available": False,
+                          "note": f"The learned model could not read this data: {type(exc).__name__}: {exc}"}
+    return clean({**rec.to_dict(), "learned": learned_advice})

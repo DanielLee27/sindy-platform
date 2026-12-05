@@ -498,7 +498,19 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
   padding: 10px 4px; background: none; border: 0; cursor: pointer; text-align: left;
 }
 .advice-row:hover { background: var(--surface-hover); }
-.advice-model { font-weight: 500; }
+.advice-model { font-weight: 500; margin-right: auto; }
+.advice-cols { display: flex; gap: 12px; font-size: 12px; padding: 0 4px 6px; }
+.advice-cols > :first-child { margin-right: auto; }
+.learned-chance { width: 9.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
+.advice-cols .learned-chance { color: inherit; }
+.verdict-slot { width: 9.5em; text-align: right; flex-shrink: 0; }
+.hybrid-tag { margin-left: 8px; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-text); }
+.learned-box { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; margin: 0 0 14px; }
+.learned-box.differs { border-color: rgba(224, 168, 58, 0.45); }
+.learned-box p { margin: 6px 0 0; color: var(--text-muted); }
+.learned-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.learned-label { font-size: 12px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .04em; }
 .verdict { font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
 .verdict.ok { background: var(--accent-soft); color: var(--accent-text); }
 .verdict.maybe { background: var(--warn-soft); color: var(--warn); }

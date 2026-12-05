@@ -130,6 +130,28 @@ def test_recommend_returns_reasons_for_every_method():
     assert all(c["reason"] for c in body["suggestion"]["choices"])
 
 
+def test_recommend_adds_the_learned_advice_next_to_the_rules(tmp_path, monkeypatch, small_bundle):
+    import joblib
+    from engine import hybrid, learned
+    path = tmp_path / "clf.joblib"
+    joblib.dump(small_bundle[1], path)
+    monkeypatch.setattr(learned, "MODEL_PATH", path)
+    body = client.post("/api/explorer/recommend",
+                       json={"data": {"kind": "demo", "system": "Van der Pol"}}).json()
+    lrn = body["learned"]
+    assert lrn["available"] and lrn["hybrid_pick"] in lrn["shortlist"]
+    ranked = [p["model"] for p in body["picks"] if p["verdict"] != "unavailable"]
+    assert lrn["shortlist"] == hybrid.shortlist(ranked)  # the same rules ranking the panel shows
+
+
+def test_recommend_still_gives_the_rules_without_a_learned_model(tmp_path, monkeypatch):
+    from engine import learned
+    monkeypatch.setattr(learned, "MODEL_PATH", tmp_path / "not-trained.joblib")
+    body = client.post("/api/explorer/recommend",
+                       json={"data": {"kind": "demo", "system": "Van der Pol"}}).json()
+    assert body["picks"] and body["learned"]["available"] is False
+
+
 def test_recommend_rejects_unknown_system():
     r = client.post("/api/explorer/recommend", json={"data": {"kind": "demo", "system": "Nope"}})
     assert r.status_code == 422

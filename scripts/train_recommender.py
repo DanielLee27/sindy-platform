@@ -71,7 +71,13 @@ def main():
     table, scored = learned.evaluate(raw, lab)
     vs = learned.compare_to_hybrid(raw, scored)
     dis = learned.disagreements(raw, scored)
-    bundle = learned.fit_final(lab, MODEL)
+    # the scores travel with the model, so the Explorer quotes the right numbers
+    keep = ["picks the winner", "picks a contender", "capped extra coef error", "wrong equations"]
+    evaluation = {"strategies": {r["strategy"]: {k: r[k] for k in keep}
+                                 for _, r in table.iterrows()},
+                  "hybrid": learned.HYBRID, "hybrid_vs": vs.to_dict("records"),
+                  "n_systems": int(rows["system"].nunique()), "n_datasets": int(len(rows))}
+    bundle = learned.fit_final(lab, MODEL, evaluation=evaluation)
     imp = learned.importances(bundle).head(12)
 
     out = ["# Learned recommender: first results", "",
