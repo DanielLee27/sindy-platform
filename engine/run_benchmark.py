@@ -6,6 +6,7 @@ Examples
   python -m engine.run_benchmark --systems Lorenz Rossler --noise 0 0.02 0.1 --seeds 0 1 2
   python -m engine.run_benchmark --dt 0.005 0.02 --length 2000 5000 --csv results/runs.csv
   python -m engine.run_benchmark --no-store        # dry run, nothing logged
+  python -m engine.run_benchmark --data my.csv --time-column t   # your own data
 
 Every run is appended to the SQLite store (default results/runs.sqlite), so
 repeated invocations accumulate data rather than overwrite it.
@@ -16,7 +17,7 @@ import time
 
 import pandas as pd
 
-from engine.benchmarks import make_grid
+from engine.benchmarks import dataset_from_csv, make_grid
 from engine.candidates import CANDIDATES
 from engine.harness import comparison_table, compare
 from engine.store import DEFAULT_PATH, RunStore
@@ -32,6 +33,12 @@ def parse_args(argv=None):
     p.add_argument("--dt", nargs="+", type=float, default=[0.01], help="sampling intervals")
     p.add_argument("--length", nargs="+", type=int, default=[5000], help="samples per dataset")
     p.add_argument("--seeds", nargs="+", type=int, default=[0], help="noise seeds")
+    p.add_argument("--data", help="a CSV of measured data to fit instead of the benchmark "
+                   "grid (no true equations: truth-based scores stay blank)")
+    p.add_argument("--data-name", help="name shown for --data (default: the file name)")
+    p.add_argument("--time-column", help="time column of --data (default: none, use --data-dt)")
+    p.add_argument("--data-dt", type=float, default=0.01,
+                   help="sampling interval of --data when it has no time column")
     p.add_argument("--db", default=str(DEFAULT_PATH), help="SQLite file to append runs to")
     p.add_argument("--no-store", action="store_true", help="don't log runs")
     p.add_argument("--csv", help="also export the whole store to this CSV")
@@ -45,8 +52,11 @@ def main(argv=None):
     candidates = {k: CANDIDATES[k] for k in args.models}
 
     t0 = time.perf_counter()
-    datasets = make_grid(systems=args.systems, noises=args.noise, dts=args.dt,
-                         lengths=args.length, seeds=args.seeds)
+    if args.data:
+        datasets = [dataset_from_csv(args.data, args.data_name, args.time_column, args.data_dt)]
+    else:
+        datasets = make_grid(systems=args.systems, noises=args.noise, dts=args.dt,
+                             lengths=args.length, seeds=args.seeds)
     print(f"{len(datasets)} datasets x {len(candidates)} models = "
           f"{len(datasets) * len(candidates)} runs\n")
 

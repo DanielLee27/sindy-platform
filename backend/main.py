@@ -10,19 +10,27 @@ executed by the existing CLI (engine.run_benchmark, see jobs.py) and read
 back from the RunStore. Interactive API docs: http://localhost:8000/docs
 
 The React dev server proxies /api to this app (see frontend/vite.config.ts),
-so the browser sees one origin and no CORS setup is needed.
+so the browser sees one origin and no CORS setup is needed. Once the frontend
+is built (`npm run build` in frontend/), this app serves it too, so the one
+command above runs the whole app at http://localhost:8000.
 """
 import time
+import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend import explorer, history, serialize
-from backend.jobs import JobManager, estimate_grid_seconds, estimate_seconds, store_path
-from backend.schemas import DT_CHOICES, NOISE_CHOICES, ComparisonRequest, metric_meta
+from backend.jobs import (JOBS_DIR, JobManager, estimate_grid_seconds, estimate_seconds,
+                          store_path)
+from backend.schemas import (DT_CHOICES, NOISE_CHOICES, ComparisonRequest,
+                             CsvComparisonRequest, metric_meta)
 from engine.benchmarks import grid_settings
-from engine.candidates import CANDIDATES, pysr_available
+from engine.candidates import CANDIDATES, estimate_seconds as model_seconds, pysr_available
 from engine.store import RunStore, _git_commit
 from pipeline.systems import DEMO_SYSTEMS
 
@@ -38,13 +46,6 @@ async def lifespan(_app):
 app = FastAPI(title="SINDy Platform API", version="0.1.0", lifespan=lifespan)
 app.include_router(history.router)  # /api/history/*, /api/runs*
 app.include_router(explorer.router)  # /api/explorer/*
-
-
-@app.get("/", include_in_schema=False)
-def root():
-    """The API has no page of its own (the app is the React dev server on
-    :5173); send anyone who opens :8000 in a browser to the endpoint docs."""
-    return RedirectResponse("/docs")
 
 
 @app.get("/api/health")
@@ -124,6 +125,45 @@ def start_comparison(req: ComparisonRequest):
             "eta_seconds": p["eta_seconds"], "n_datasets": p["n_datasets"]}
 
 
+MIN_CSV_ROWS = 100   # 80% is fitted, the last 20% is the forecast window
+
+
+@app.post("/api/comparisons/csv", status_code=202)
+def start_csv_comparison(req: CsvComparisonRequest):
+    """Compare models on an uploaded CSV. Same job and results as a benchmark
+    comparison, but with no true equations the scores that need them
+    (reconstruction error, term F1, coefficient error) stay blank."""
+    unknown = [m for m in req.models if m not in CANDIDATES]
+    if unknown:
+        raise HTTPException(422, f"Unknown model(s): {', '.join(unknown)}")
+    models = list(dict.fromkeys(req.models))
+    # the Explorer's loader validates the CSV (numeric columns, rising time)
+    _t, X, var_names, _ = explorer._load(explorer.CsvData(
+        csv=req.csv, time_column=req.time_column, dt=req.dt))
+    if len(X) < MIN_CSV_ROWS:
+        raise HTTPException(422, f"Need at least {MIN_CSV_ROWS} rows to compare models "
+                                 f"(this file has {len(X)}).")
+    if not np.isfinite(X).all():
+        raise HTTPException(422, "The CSV has non-finite values.")
+    uploads = JOBS_DIR.parent / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    path = uploads / f"{uuid.uuid4().hex[:12]}.csv"
+    path.write_text(req.csv, encoding="utf-8")
+    args = ["--data", str(path), "--data-name", req.name, "--data-dt", str(req.dt),
+            "--models", *models]
+    if req.time_column:
+        args += ["--time-column", req.time_column]
+    eta = float(sum(model_seconds(m, len(var_names)) for m in models))
+    request = {"source": "csv", "systems": [req.name], "models": models,
+               "noises": [], "seeds": 1}
+    try:
+        job = jobs.start(args, len(models), eta, request)
+    except RuntimeError:
+        raise HTTPException(409, "A comparison is already running. Wait for it or cancel it.")
+    return {"batch_id": job.batch_id, "total_runs": len(models), "eta_seconds": eta,
+            "n_datasets": 1}
+
+
 @app.get("/api/comparisons/{batch_id}")
 def get_comparison(batch_id: str):
     """Progress plus every finished run so far, and the per-model summary."""
@@ -142,6 +182,11 @@ def get_comparison(batch_id: str):
         total, elapsed, request = job.total, time.time() - job.started, job.request
         log = job.log_tail() if state == "failed" else None
 
+    is_csv = ((request or {}).get("source") == "csv"
+              or (not runs.empty and "spec.source" in runs and (runs["spec.source"] == "csv").any()))
+    names = runs["spec.var_names"].dropna() if is_csv and "spec.var_names" in runs else []
+    var_names = list(names.iloc[0]) if len(names) else None
+
     return {
         "batch_id": batch_id,
         "state": state,
@@ -150,6 +195,9 @@ def get_comparison(batch_id: str):
         "elapsed_seconds": elapsed,
         "eta_seconds": job.eta_seconds if job else None,
         "request": request,
+        # "csv": the user's own data, so no true equations and no truth-based scores
+        "source": "csv" if is_csv else "benchmark",
+        "var_names": var_names,
         "git_commit": None if runs.empty else runs["git_commit"].iloc[0],
         "log_tail": log,
         "runs": serialize.runs_json(runs),
@@ -163,3 +211,15 @@ def cancel_comparison(batch_id: str):
     if job is None:
         raise HTTPException(404, f"No running comparison with batch id {batch_id!r}")
     return {"batch_id": batch_id, "cancelled": job.cancelled}
+
+
+# Last, so every /api route above wins: the built React app, if there is one.
+DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if (DIST / "index.html").exists():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="app")
+else:
+    @app.get("/", include_in_schema=False)
+    def root():
+        """No built frontend: send a browser to the endpoint docs (the app
+        is then the React dev server on :5173)."""
+        return RedirectResponse("/docs")

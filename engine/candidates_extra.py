@@ -65,11 +65,13 @@ def _coefficients(coef, names, var_names):
 
 
 def _equations(coef, names, var_names, digits=3):
+    """Right-hand sides only, like PySINDy's model.equations() (the app adds
+    the "dx/dt =")."""
     eqs = []
-    for i, v in enumerate(var_names):
+    for i in range(len(var_names)):
         parts = [f"{coef[i, j]:.{digits}f}" + ("" if names[j] == "1" else f" {names[j]}")
                  for j in np.flatnonzero(coef[i])]
-        eqs.append(f"({v})' = " + (" + ".join(parts) if parts else "0"))
+        eqs.append(" + ".join(parts) if parts else "0")
     return eqs
 
 

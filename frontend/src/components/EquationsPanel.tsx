@@ -1,6 +1,6 @@
 import type { Run, SystemInfo } from '../api'
 
-/** The true system next to each model's recovered equations (first seed). */
+/** The true system (when known) next to each model's recovered equations (first seed). */
 export default function EquationsPanel({ system, runs, order, colorOf }: {
   system: SystemInfo
   runs: Run[]
@@ -13,10 +13,12 @@ export default function EquationsPanel({ system, runs, order, colorOf }: {
 
   return (
     <div className="eq-grid">
-      <div className="eq-card truth">
-        <div className="eq-title">True system</div>
-        <pre className="mono">{vars.map((v, i) => `d${v}/dt = ${system.true_equations[i]}`).join('\n')}</pre>
-      </div>
+      {system.true_equations.length > 0 && (
+        <div className="eq-card truth">
+          <div className="eq-title">True system</div>
+          <pre className="mono">{vars.map((v, i) => `d${v}/dt = ${system.true_equations[i]}`).join('\n')}</pre>
+        </div>
+      )}
       {order.map((model) => {
         const r = firstRun(model)
         if (!r) return null

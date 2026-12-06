@@ -16,6 +16,8 @@ export default function RunBar(props: {
   nSamples: number
   selectedModels: string[]
   running: boolean
+  /** an uploaded CSV is being compared: the benchmark grid settings do not apply */
+  ownData?: boolean
   /** from POST /api/comparisons/plan; null while loading or with no models */
   plan: { n_datasets: number; total_runs: number; eta_seconds: number } | null
   onNoises: (v: number[]) => void
@@ -26,6 +28,7 @@ export default function RunBar(props: {
   onRun: () => void
 }) {
   const { systems, models, noises, seeds, dts, nSamples, selectedModels, running, plan } = props
+  const gridOff = running || !!props.ownData
   const sampleChoices = SAMPLE_CHOICES.includes(nSamples) ? SAMPLE_CHOICES : [...SAMPLE_CHOICES, nSamples].sort((a, b) => a - b)
   const seedChoices = SEED_CHOICES.includes(seeds) ? SEED_CHOICES : [...SEED_CHOICES, seeds].sort((a, b) => a - b)
 
@@ -37,7 +40,7 @@ export default function RunBar(props: {
         </span>
         <div className="segmented" role="group" aria-label="Noise levels">
           {props.noiseChoices.map((v) => (
-            <button key={v} className={noises.includes(v) ? 'on' : ''} disabled={running}
+            <button key={v} className={noises.includes(v) ? 'on' : ''} disabled={gridOff}
               aria-pressed={noises.includes(v)} onClick={() => props.onNoises(toggle(noises, v))}>{fmtPct(v)}</button>
           ))}
         </div>
@@ -49,7 +52,7 @@ export default function RunBar(props: {
         </span>
         <div className="segmented">
           {seedChoices.map((v) => (
-            <button key={v} className={v === seeds ? 'on' : ''} disabled={running}
+            <button key={v} className={v === seeds ? 'on' : ''} disabled={gridOff}
               aria-pressed={v === seeds} onClick={() => props.onSeeds(v)}>{v}</button>
           ))}
         </div>
@@ -59,7 +62,7 @@ export default function RunBar(props: {
         <span className="label" title="Sampling interval of the simulated data. Pick one or more.">Sampling dt</span>
         <div className="segmented" role="group" aria-label="Sampling intervals">
           {props.dtChoices.map((v) => (
-            <button key={v} className={dts.includes(v) ? 'on' : ''} disabled={running}
+            <button key={v} className={dts.includes(v) ? 'on' : ''} disabled={gridOff}
               aria-pressed={dts.includes(v)} onClick={() => props.onDts(toggle(dts, v))}>{v}</button>
           ))}
         </div>
@@ -69,7 +72,7 @@ export default function RunBar(props: {
         <label className="label" htmlFor="n-samples" title="80% is used for fitting, the last 20% for the forecast.">
           Samples per dataset
         </label>
-        <select id="n-samples" className="select select-compact" value={nSamples} disabled={running}
+        <select id="n-samples" className="select select-compact" value={nSamples} disabled={gridOff}
           onChange={(e) => props.onSamples(Number(e.target.value))}>
           {sampleChoices.map((v) => <option key={v} value={v}>{v.toLocaleString()}</option>)}
         </select>

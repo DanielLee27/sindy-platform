@@ -524,3 +524,9 @@ a.btn { text-decoration: none; color: var(--text); display: inline-block; }
 .advice-choices th, .advice-choices td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--border); }
 .advice-choices th { font-weight: 500; color: var(--text); white-space: nowrap; }
 .advice-choices td.mono { white-space: nowrap; color: var(--text); }
+
+/* Compare: the "your own data" strip under the system tiles */
+.own-data { margin-bottom: 16px; display: flex; flex-direction: column; gap: 8px; }
+.own-data-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; font-size: 13px; }
+.own-data-field { display: flex; align-items: center; gap: 6px; }
+.own-data-dt { width: 90px; }

@@ -8,6 +8,10 @@ The harness only touches the Candidate / FittedModel interface: it fits,
 then simulates and scores using FittedModel.rhs with ONE integrator and ONE
 set of rules for every model family. A model that crashes is a result
 (status='failed'), not a reason to stop the run.
+
+Measured data (engine.benchmarks.dataset_from_csv) has no true equations:
+term recovery, coefficient error and reconstruction error stay blank, and the
+forecast is scored against the held-out observations themselves.
 """
 import time
 import traceback
@@ -73,14 +77,17 @@ def evaluate(candidate, dataset, sim_timeout=30.0):
     rec["model_extra"] = dict(fitted.extra)
     rec["interpretability"] = metrics.interpretability(
         fitted.symbolic, fitted.n_terms, len(d.var_names))
-    rec.update(metrics.structure_recovery(fitted.coefficients, d.true_coefficients))
+    known = d.true_coefficients is not None
+    if known:
+        rec.update(metrics.structure_recovery(fitted.coefficients, d.true_coefficients))
 
     try:
         # 2. Reconstruction: vector-field error at clean training states
-        idx = np.linspace(0, d.split - 1, min(RECON_POINTS, d.split), dtype=int)
-        f_true = metrics.evaluate_terms(d.true_coefficients, Xc_train[idx], d.var_names)
-        f_pred = np.array([fitted.rhs(x) for x in Xc_train[idx]])
-        rec["reconstruction_error"] = metrics.vector_field_error(f_pred, f_true)
+        if known:
+            idx = np.linspace(0, d.split - 1, min(RECON_POINTS, d.split), dtype=int)
+            f_true = metrics.evaluate_terms(d.true_coefficients, Xc_train[idx], d.var_names)
+            f_pred = np.array([fitted.rhs(x) for x in Xc_train[idx]])
+            rec["reconstruction_error"] = metrics.vector_field_error(f_pred, f_true)
 
         # 3. Forecast: from the true state at the split, over the test window
         t_test = d.t[d.split:]

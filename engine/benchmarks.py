@@ -94,6 +94,43 @@ def make_dataset(system, noise=0.0, dt=0.01, n_samples=5000, seed=0,
     )
 
 
+def dataset_from_csv(path, name=None, time_column=None, dt=0.01, train_frac=0.8):
+    """
+    A Dataset from measured data (a CSV file), for comparing models on data
+    with no known equations. There is no clean trajectory and no ground
+    truth, so X_clean is the data itself, true_coefficients is None, and the
+    harness leaves the scores that need the truth blank. spec.noise is the
+    noise ESTIMATED from the data (engine.features), not a setting.
+    Column names become variable names, reduced to letters, digits and '_'
+    (PySINDy term names are split on spaces).
+    """
+    import re
+    from pathlib import Path
+
+    import pandas as pd
+
+    from pipeline.loader import load_csv
+    with contextlib.redirect_stdout(io.StringIO()):  # load_csv prints
+        t, X = load_csv(path, time_column=time_column)
+    X = np.asarray(X, float)
+    cols = [c for c in pd.read_csv(path, nrows=0).columns if c != time_column]
+    var_names = []
+    for i, c in enumerate(cols):
+        v = re.sub(r"\W+", "_", str(c)).strip("_")
+        v = f"x{i}" if not v or v in var_names else v
+        var_names.append(f"x{v}" if v[0].isdigit() else v)
+    t = np.arange(len(X)) * dt if t is None else np.asarray(t, float)
+    name = name or Path(str(path)).stem
+    feats = measure_features(t, X)
+    spec = dict(system=name, noise=round(float(feats["noise_rel_mean"]), 4),
+                dt=float(f"{np.median(np.diff(t)):.6g}"), n_samples=int(len(X)), seed=0,
+                train_frac=float(train_frac), source="csv", var_names=var_names,
+                data_sha1=hashlib.sha1(X.tobytes()).hexdigest()[:12])
+    return Dataset(system=name, var_names=var_names, t=t, X=X, X_clean=X,
+                   split=int(round(train_frac * len(X))), spec=spec,
+                   true_coefficients=None, features=feats)
+
+
 def make_grid(systems=None, noises=(0.0,), dts=(0.01,), lengths=(5000,), seeds=(0,), **kw):
     """
     Every combination of the given settings, as a list of Datasets.

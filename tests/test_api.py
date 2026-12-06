@@ -184,3 +184,41 @@ def test_one_job_at_a_time_and_cancel():
     second = client.post("/api/comparisons", json=payload)
     assert second.status_code == 202
     client.delete(f"/api/comparisons/{second.json()['batch_id']}")
+
+
+def _vdp_csv(n=1500, time=True):
+    d = make_dataset("Van der Pol", noise=0.01, n_samples=n)
+    head = ("t," if time else "") + "x (m),v"
+    rows = [(f"{t:.4f}," if time else "") + f"{a:.6f},{b:.6f}" for t, (a, b) in zip(d.t, d.X)]
+    return "\n".join([head, *rows])
+
+
+def test_csv_comparison_end_to_end():
+    r = client.post("/api/comparisons/csv", json={
+        "csv": _vdp_csv(), "name": "my pendulum", "time_column": "t",
+        "models": ["SINDy-poly", "SINDy-suggested"]})
+    assert r.status_code == 202, r.text
+    assert r.json()["total_runs"] == 2
+    body = _wait(r.json()["batch_id"])
+    assert body["state"] == "done", body["log_tail"]
+    assert body["source"] == "csv"
+    assert body["var_names"] == ["x_m", "v"]          # column names made term-safe
+    assert {run["system"] for run in body["runs"]} == {"my pendulum"}
+    (setting,) = body["summary"]["settings"]
+    for m in setting["models"]:
+        # no true equations: truth-based scores are blank, the rest are there
+        assert m["metrics"]["reconstruction_error"] is None
+        assert m["metrics"]["term_f1"] is None
+        assert m["metrics"]["forecast_nrmse"] is not None
+        assert m["metrics"]["n_terms"] > 0
+    assert all(run["equations"] for run in body["runs"])
+
+
+@pytest.mark.parametrize("payload", [
+    {"csv": "x,y\n1,2\n3,4\n", "models": ["SINDy-poly"]},                 # too few rows
+    {"csv": "x,y\n" + "a,b\n" * 200, "models": ["SINDy-poly"]},           # not numeric
+    {"csv": "x,y\n" + "1,2\n" * 200, "models": ["Nope"]},                 # unknown model
+    {"csv": "x,y\n" + "1,2\n" * 200, "models": []},
+])
+def test_invalid_csv_comparisons_are_rejected(payload):
+    assert client.post("/api/comparisons/csv", json=payload).status_code == 422

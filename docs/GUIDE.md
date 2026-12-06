@@ -27,9 +27,9 @@ is a readable formula like `dx/dt = -10x + 10y`, not a black box.
 | **Explorer** (`#/explorer`) | One dataset, one model, one fit. Pick a demo system (or upload a CSV), set noise, pick a model and its settings, and see the recovered equations, coefficients, R² score and a simulation of the recovered model next to the data. |
 | **"Which method should I use?"** (in the Explorer) | Rules-based advice: measures your data (noise, length, how well each library fits) and ranks every method with reasons for and against. Beside it, the learned recommender's chance per method and the hybrid pick. |
 | **SINDy (suggested)** (Explorer model) and **SINDy-suggested** (Compare) | SINDy where every setting is chosen from the data by the library suggester. |
-| **Compare** (`#/compare`) | Runs several models on several datasets (systems × noise levels × seeds) in the background, scores them all the same way, and shows a comparison table and charts. |
+| **Compare** (`#/compare`) | Runs several models on several datasets (systems × noise levels × seeds) in the background, scores them all the same way, and shows a comparison table and charts. It also takes a CSV of your own: with no true equations, only the scores that need none are filled in. |
 | **History** (`#/history`) | Every comparison run ever made, from the run store (a SQLite file). Filter, see trends, open a run, download CSV. |
-| **Learned recommender and hybrid pick** (in the advice panel) | A classifier trained on 929 datasets from 59 known systems predicts which method wins; the hybrid lets it choose among the rules' top 3 (`engine/hybrid.py`, results in `docs/learned_recommender.md`). |
+| **Learned recommender and hybrid pick** (in the advice panel) | A classifier trained on 928 datasets from 59 known systems predicts which method wins; the hybrid lets it choose among the rules' top 3 (`engine/hybrid.py`, results in `docs/learned_recommender.md`). All of it is checked on 16 further systems it was never built on (`engine/holdout.py`, `docs/holdout_validation.md`). |
 
 ### 1.2 The architecture in one picture
 
@@ -777,6 +777,27 @@ fold = (np.arange(n) // CV_BLOCK) % CV_FOLDS
 - The **margin** (smallest kept coefficient ÷ λ) is reported. That's your
   thesis's margin idea, computed without knowing the true equations.
 
+**sin/cos or not** (`_trig_use`). A poly + sin/cos library is tried on every
+dataset and taken only if all of these hold:
+- it fits as well as the best library, and either needs fewer terms than the
+  polynomial, or fits clearly better, or no polynomial fits at all;
+- its sparse model really keeps a sin/cos term;
+- no equation keeps `sin(v)` **together with** `v` itself.
+
+The last rule is the "stand-in" check. On a small range `sin(v) ≈ v − v³/6`,
+so `6c·v − 6c·sin(v)` imitates a cubic term `c·v³`. Noisy data cannot tell
+the two apart, and the smaller library used to win on term count: it gave
+wrong equations on 63 of 69 zoo datasets where sin/cos was chosen for a
+polynomial system (`docs/suggester_validation.md`, "sin/cos stand-ins").
+```python
+both = (coef[names.index(sin)] != 0) & (coef[names.index(v)] != 0)
+standins += [(var_names[k], v) for k in np.flatnonzero(both)]
+```
+- `coef` is shaped `[terms, equations]`, so `coef[i]` is one term's
+  coefficient in every equation.
+- `&` combines two boolean arrays element by element: `True` where an
+  equation keeps both terms. `np.flatnonzero` gives those equations' indices.
+
 ### 3.11 The rules recommender: `engine/recommend.py`
 
 The idea is a points system: each method starts at 0 and rules add or
@@ -873,6 +894,17 @@ make_pipeline(SimpleImputer(strategy="median"), RandomForestClassifier(...))
   column median, then the forest classifies.
 - Because it's one object, the imputer's medians are learned only from the
   training fold. That avoids another subtle leak.
+
+**5. `engine/holdout.py`: the test nobody studied for.** Leave-one-system-out
+is honest about the classifier, but the *hybrid* (which variant, top 3 or
+top 2) and the rules were chosen while looking at those same 61 systems.
+So 16 more systems live in `engine/holdout.py` and are never used to choose
+anything. `scripts/validate_holdout.py` scores the saved classifier, the
+rules, the hybrid and the suggester on them
+(`learned.evaluate(raw, lab, bundle=bundle)`: the same scoring code, with
+the saved model's predictions in place of the leave-one-out ones) and writes
+`docs/holdout_validation.md`. If a held-out system is ever used to tune
+something, it has to move to the zoo.
 
 ### 3.13 The backend: FastAPI (`backend/`)
 

@@ -58,8 +58,9 @@ export default function Landing() {
             <div>
               <h2>Run it on your own data.</h2>
               <p>
-                The full app has three views. Explorer fits one model and shows every detail. Compare
-                runs a grid of systems, noise levels and models. History keeps every run.
+                The full app has three views. Explorer fits one model, shows every detail and advises
+                which method to use. Compare runs every model on a grid of benchmark systems and noise
+                levels, or on a CSV of your own. History keeps every run.
               </p>
               <div className="hero-actions">
                 <a className="vbtn vbtn-ink" href="#/explorer">Open the Explorer</a>
@@ -67,8 +68,8 @@ export default function Landing() {
               </div>
             </div>
             <div>
-              <p style={{ marginTop: 0, marginBottom: 12 }}>Running locally? Start the engine and the app in two terminals:</p>
-              <pre className="cmd"><span className="c"># from the project root</span>{'\n'}.venv\Scripts\python -m uvicorn backend.main:app --port 8000{'\n\n'}<span className="c"># in frontend/</span>{'\n'}npm run dev</pre>
+              <p style={{ marginTop: 0, marginBottom: 12 }}>Running locally? Build the app once, then one command serves everything:</p>
+              <pre className="cmd"><span className="c"># once, in frontend/</span>{'\n'}npm install && npm run build{'\n\n'}<span className="c"># from the project root, then open localhost:8000</span>{'\n'}.venv\Scripts\python -m uvicorn backend.main:app --port 8000</pre>
             </div>
           </div>
           <div className="foot">
@@ -77,7 +78,7 @@ export default function Landing() {
               <a href="#/explorer">Explorer</a>
               <a href="#/compare">Compare</a>
               <a href="#/history">History</a>
-              <a href="http://localhost:8000/docs">API docs</a>
+              <a href="/docs">API docs</a>
             </nav>
           </div>
         </div>

@@ -12,6 +12,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': `http://127.0.0.1:${apiPort}`,
+      // the API's own pages, so the "API docs" link works from the dev server too
+      '/docs': `http://127.0.0.1:${apiPort}`,
+      '/openapi.json': `http://127.0.0.1:${apiPort}`,
     },
   },
 })

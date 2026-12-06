@@ -9,18 +9,8 @@ const LABEL: Record<Status, string> = { next: 'Next', planned: 'Planned', explor
 
 const ITEMS: { status: Status; title: string; body: string; lead?: boolean }[] = [
   {
-    status: 'next',
+    status: 'planned',
     lead: true,
-    title: 'A learned recommender, next to the rules',
-    body: 'The rules version is in the Explorer now: ask "Which method should I use?" and every method comes back ranked with reasons for and against, plus a library chosen for your data. Next, a model trained on the run history will give its own ranking beside the rules. It never decides silently: where the two disagree, you see both.',
-  },
-  {
-    status: 'planned',
-    title: 'Compare models on your own data',
-    body: 'The Explorer already takes a CSV. Compare will too, scoring each model with the measures that need no known true equation.',
-  },
-  {
-    status: 'planned',
     title: 'Neural ODEs as a third family',
     body: 'A black-box neural model next to SINDy and PySR, to show what readable equations give up and what they gain.',
   },
@@ -32,7 +22,7 @@ const ITEMS: { status: Status; title: string; body: string; lead?: boolean }[] =
   {
     status: 'planned',
     title: 'videre online',
-    body: 'Hosted, with sign-in, so nothing needs installing. Locally, one command will start the whole app.',
+    body: 'Hosted, with sign-in, so nothing needs installing.',
   },
   {
     status: 'planned',
@@ -52,7 +42,7 @@ export default function Roadmap() {
       <div className="vd-wrap">
         <div className="sec-head">
           <h2 id="next-h">Coming next.</h2>
-          <p>Nothing below is built yet. Much of it is what the run history is being collected for.</p>
+          <p>Nothing below is built yet.</p>
         </div>
         <div className="road">
           {ITEMS.map((it) => (

@@ -1,5 +1,5 @@
 """Request bodies and display metadata for the API."""
-from typing import Annotated
+from typing import Annotated, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -43,6 +43,16 @@ class ComparisonRequest(BaseModel):
         self.noises = sorted(set(self.noises))
         self.dts = sorted(set(self.dts))
         return self
+
+
+class CsvComparisonRequest(BaseModel):
+    """Compare models on the user's own data: one uploaded CSV, no known
+    equations (same CSV fields as the Explorer's upload)."""
+    csv: str = Field(max_length=20_000_000)
+    name: str = Field("your data", min_length=1, max_length=60)
+    time_column: Optional[str] = None
+    dt: float = Field(0.01, gt=0, le=1e6)
+    models: list[str] = Field(min_length=1)
 
 
 # Labels and explanations for the score axes (the direction comes from the

@@ -169,3 +169,16 @@ def test_table_works_on_stored_runs(tmp_path):
     compare(SINDY, [make_dataset("Van der Pol", n_samples=800)], store=store, verbose=False)
     tab = comparison_table(store.load_runs())
     assert set(tab["n_terms"].columns) == set(SINDY)
+
+
+def test_measured_data_is_scored_without_ground_truth(tmp_path):
+    from engine.benchmarks import dataset_from_csv
+    d0 = make_dataset("Van der Pol", noise=0.01, n_samples=1500)
+    path = tmp_path / "vdp.csv"
+    np.savetxt(path, d0.X, delimiter=",", header="x,2nd col", comments="")
+    d = dataset_from_csv(path, dt=0.01)
+    assert d.var_names == ["x", "x2nd_col"] and d.true_coefficients is None
+    rec = evaluate(CANDIDATES["SINDy-poly"], d)
+    assert rec["status"] == "ok" and rec["stability"] == "stable"
+    assert np.isnan(rec["reconstruction_error"]) and np.isnan(rec["term_f1"])
+    assert rec["forecast_nrmse"] < 0.5

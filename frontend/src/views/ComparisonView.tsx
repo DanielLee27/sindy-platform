@@ -3,6 +3,7 @@ import { api, ApiError, historyApi, type Comparison, type MetricKey, type Option
 import ComparisonTable from '../components/ComparisonTable'
 import EquationsPanel from '../components/EquationsPanel'
 import ModelCards from '../components/ModelCards'
+import OwnData, { type OwnCsv } from '../components/OwnData'
 import ProgressStrip from '../components/ProgressStrip'
 import RunBar from '../components/RunBar'
 import SettingsTable from '../components/SettingsTable'
@@ -14,6 +15,8 @@ const MetricChart = lazy(() => import('../components/MetricChart'))
 const TrendChart = lazy(() => import('../components/history/TrendChart'))
 
 const POLL_MS = 1500
+// Scores that need the true equations: blank for an uploaded CSV.
+const TRUTH_METRICS: MetricKey[] = ['reconstruction_error', 'term_f1']
 const LAST_BATCH_KEY = 'sindy.lastBatch'
 
 // localStorage is a per-browser convenience (re-show the last result after a
@@ -24,9 +27,10 @@ const recall = () => { try { return localStorage.getItem(LAST_BATCH_KEY) } catch
 
 /**
  * Model comparison: choose a grid of benchmark datasets (systems x noise
- * levels x sampling) and models, run them through the real engine (via the
- * API), and compare the scores, per dataset and across the grid. All
- * numbers shown come from the backend; this component only manages UI state.
+ * levels x sampling) or one CSV of your own, and models; run them through
+ * the real engine (via the API), and compare the scores, per dataset and
+ * across the grid. All numbers shown come from the backend; this component
+ * only manages UI state.
  */
 export default function ComparisonView({ options, openBatch }: {
   options: Options
@@ -39,7 +43,8 @@ export default function ComparisonView({ options, openBatch }: {
   const [dts, setDts] = useState([options.dt_choices.includes(0.01) ? 0.01 : options.dt_choices[0]])
   const [nSamples, setNSamples] = useState(options.n_samples_default)
   const [models, setModels] = useState(options.models.filter((m) => m.default_selected).map((m) => m.name))
-  const [metric, setMetric] = useState<MetricKey>('reconstruction_error')
+  const [pickedMetric, setMetric] = useState<MetricKey>('reconstruction_error')
+  const [own, setOwn] = useState<OwnCsv | null>(null)   // an uploaded CSV, instead of the grid
   const [plan, setPlan] = useState<{ n_datasets: number; total_runs: number; eta_seconds: number } | null>(null)
 
   const [batchId, setBatchId] = useState<string | null>(() => openBatch ?? recall())
@@ -49,18 +54,26 @@ export default function ComparisonView({ options, openBatch }: {
   const [trend, setTrend] = useState<Trend | null>(null)
 
   const running = job?.state === 'running'
+  const isCsv = job?.source === 'csv'
+  const metric = isCsv && TRUTH_METRICS.includes(pickedMetric) ? 'forecast_nrmse' : pickedMetric
   const request = useMemo(() => ({ systems, models, noises, seeds, dts, n_samples: nSamples }),
     [systems, models, noises, seeds, dts, nSamples])
 
   // Ask the backend what the current settings would run (count + duration).
   useEffect(() => {
-    if (!models.length) return
+    if (!models.length || own) return
     let stop = false
     api.planComparison(request)
       .then((p) => { if (!stop) setPlan(p) })
       .catch(() => { if (!stop) setPlan(null) })
     return () => { stop = true }
-  }, [request, models.length])
+  }, [request, models.length, own])
+  // One CSV = one dataset; the slowest benchmark estimate stands in for its size.
+  const ownPlan = own && {
+    n_datasets: 1, total_runs: models.length,
+    eta_seconds: options.models.filter((m) => models.includes(m.name))
+      .reduce((sum, m) => sum + Math.max(0, ...Object.values(m.est_seconds)), 0),
+  }
 
   // Poll the job while it runs; fetch once otherwise (e.g. after a reload).
   useEffect(() => {
@@ -77,12 +90,14 @@ export default function ComparisonView({ options, openBatch }: {
         const r = j.request
         if (first && r) {
           const known = new Set(options.models.map((m) => m.name))
-          const knownSys = new Set(options.systems.map((s) => s.name))
-          const sys = r.systems.filter((s) => knownSys.has(s))
-          if (sys.length) setSystems(sys)
-          setNoises(r.noises); setSeeds(r.seeds)
-          if (r.dts?.length) setDts(r.dts)
-          if (r.n_samples) setNSamples(r.n_samples)
+          if (j.source !== 'csv') {   // a CSV batch has no grid to show in the form
+            const knownSys = new Set(options.systems.map((s) => s.name))
+            const sys = r.systems.filter((s) => knownSys.has(s))
+            if (sys.length) setSystems(sys)
+            setNoises(r.noises); setSeeds(r.seeds)
+            if (r.dts?.length) setDts(r.dts)
+            if (r.n_samples) setNSamples(r.n_samples)
+          }
           const ms = r.models.filter((m) => known.has(m))  // a model may have been removed since
           if (ms.length) setModels(ms)
         }
@@ -116,7 +131,10 @@ export default function ComparisonView({ options, openBatch }: {
   const run = useCallback(async () => {
     setError(null)
     try {
-      const res = await api.startComparison(request)
+      const res = own
+        ? await api.startCsvComparison({ csv: own.text, name: own.name.replace(/\.csv$/i, '').slice(0, 60) || 'your data',
+            time_column: own.timeCol, dt: own.dt, models })
+        : await api.startComparison(request)
       remember(res.batch_id)
       // Shareable/reloadable URL for this batch, without remounting the view
       // (replaceState does not fire hashchange).
@@ -126,7 +144,7 @@ export default function ComparisonView({ options, openBatch }: {
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [request])
+  }, [request, own, models])
 
   const cancel = useCallback(async () => {
     if (!batchId) return
@@ -140,7 +158,9 @@ export default function ComparisonView({ options, openBatch }: {
   }, [options.models])
 
   const cur = settings[Math.min(selected, settings.length - 1)]
-  const curSystem = cur && options.systems.find((s) => s.name === cur.system)
+  const curSystem = cur && (options.systems.find((s) => s.name === cur.system)
+    // an uploaded CSV: no description and no true equations
+    ?? (isCsv ? { name: cur.system, description: '', var_names: job?.var_names ?? [], params: {}, true_equations: [] } : undefined))
   const curRuns = useMemo(() => (job?.runs ?? []).filter((r) => cur && r.system === cur.system
     && r.noise === cur.noise && r.dt === cur.dt && r.n_samples === cur.n_samples), [job?.runs, cur])
   const gridModels = useMemo(() => {
@@ -154,7 +174,7 @@ export default function ComparisonView({ options, openBatch }: {
 
   const metricPicker = (
     <div className="segmented">
-      {CHART_METRICS.map((k) => {
+      {CHART_METRICS.filter((k) => !isCsv || !TRUTH_METRICS.includes(k)).map((k) => {
         const m = options.metrics.find((x) => x.key === k)
         return (
           <button key={k} className={k === metric ? 'on' : ''} onClick={() => setMetric(k)}
@@ -168,12 +188,14 @@ export default function ComparisonView({ options, openBatch }: {
 
   return (
     <>
-      <SystemTiles systems={options.systems} selected={systems} disabled={running}
+      <SystemTiles systems={options.systems} selected={own ? [] : systems} disabled={running || !!own}
         onToggle={(name) => setSystems((cur) => toggle(cur, name))} />
+      <OwnData value={own} onChange={setOwn} disabled={running} />
 
       <RunBar systems={systems} models={options.models} noiseChoices={options.noise_choices}
         dtChoices={options.dt_choices} noises={noises} seeds={seeds} dts={dts} nSamples={nSamples}
-        selectedModels={models} running={running} plan={models.length ? plan : null}
+        selectedModels={models} running={running} ownData={!!own}
+        plan={models.length ? (ownPlan || plan) : null}
         onNoises={setNoises} onSeeds={setSeeds} onDts={setDts} onSamples={setNSamples}
         onToggleModel={(name) => setModels((cur) => cur.includes(name) ? cur.filter((m) => m !== name) : [...cur, name])}
         onRun={run} />
@@ -212,7 +234,7 @@ export default function ComparisonView({ options, openBatch }: {
 
       {!job && !batchId && (
         <section className="card empty">
-          Pick one or more systems and noise levels, the models to compare, then press <b>Run comparison</b>.
+          Pick one or more systems and noise levels (or a CSV of your own), the models to compare, then press <b>Run comparison</b>.
           <br /><span className="faint">SINDy runs take about a second each; PySR runs take minutes.</span>
         </section>
       )}
@@ -241,7 +263,7 @@ export default function ComparisonView({ options, openBatch }: {
           <div className="results-head">
             <h2>{cur.system}</h2>
             <span className="faint">
-              noise {+(cur.noise * 100).toFixed(2)}% · {cur.n_seeds} seed{cur.n_seeds === 1 ? '' : 's'}
+              {isCsv ? 'your data · estimated noise' : 'noise'} {+(cur.noise * 100).toFixed(2)}% · {cur.n_seeds} seed{cur.n_seeds === 1 ? '' : 's'}
               {` · dt ${cur.dt} · ${cur.n_samples.toLocaleString()} samples`}
             </span>
             {isGrid && (
@@ -273,13 +295,15 @@ export default function ComparisonView({ options, openBatch }: {
                 <p className="faint table-note">
                   Median over seeds. Highlighted = best in the column. “–” = no value
                   (e.g. the forecast diverged, or the model has no named terms). Hover a header for its definition.
+                  {isCsv && ' Your data has no known true equations, so reconstruction error and term F1 are blank; forecasts are scored against the last 20% of the file.'}
                 </p>
               </section>
             </div>
 
             <aside className="results-side">
               <div className="side-title">Models</div>
-              <ModelCards models={cur.models} best={cur.best} colorOf={colorOf} />
+              <ModelCards models={cur.models} best={cur.best} colorOf={colorOf}
+                headline={isCsv ? 'forecast_nrmse' : 'reconstruction_error'} />
             </aside>
           </div>
 
