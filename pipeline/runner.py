@@ -1,7 +1,7 @@
 """
 Run the full pipeline: (scale) -> derivatives -> fit -> simulate.
 
-No Streamlit imports here. This module is plain Python so it can be tested,
+No UI imports here. This module is plain Python so it can be tested,
 scripted, or reused by a different front end.
 """
 import warnings

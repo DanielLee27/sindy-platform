@@ -2,7 +2,7 @@
 Explorer endpoints: fit ONE model to one dataset and return everything
 needed to inspect it (equations, coefficients, score, trajectories).
 
-Same science as the Streamlit Explorer page: data comes from
+Data comes from
 pipeline.systems (demo) or pipeline.loader.load_csv (upload), the fit is
 pipeline.runner.run_pipeline, and the model list and its settings come from
 pipeline.registry.MODELS. Nothing here computes a result; it only validates
@@ -10,7 +10,7 @@ input, calls the pipeline and turns numpy into JSON.
 
 A fit takes about a second, so it runs inside the request (FastAPI runs a
 plain `def` endpoint in a worker thread). Explorer fits are not logged to
-the run store, matching the Streamlit page: they are for exploring, while
+the run store: they are for exploring, while
 the comparison engine produces the logged, comparable runs.
 """
 import io

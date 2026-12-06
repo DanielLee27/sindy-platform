@@ -13,7 +13,7 @@ const TrendChart = lazy(() => import('../components/history/TrendChart'))
 const PAGE = 25
 
 /**
- * Run history: everything in the run store, from this app, the Streamlit app
+ * Run history: everything in the run store, from this app
  * and the CLI. Filtering, sorting, paging and aggregation happen in the
  * backend; this component only holds UI state and renders the answers.
  */

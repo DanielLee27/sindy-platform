@@ -57,7 +57,7 @@ is a readable formula like `dx/dt = -10x + 10y`, not a black box.
 Two layers are worth telling apart:
 
 - **`pipeline/`** is the original single-fit code (it started as a Streamlit
-  app). The Explorer uses it.
+  app, since removed). The Explorer uses it.
 - **`engine/`** is the comparison engine: many models, many datasets, fair
   scoring. Compare, History and the recommenders use it.
 

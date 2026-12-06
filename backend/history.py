@@ -1,7 +1,7 @@
 """
 Run history endpoints: read-only views of everything in the RunStore.
 
-Runs come from the CLI, the Streamlit app and this API alike. Filtering and
+Runs come from the CLI and this API alike. Filtering and
 aggregation happen here with pandas (RunStore.load_runs), so the frontend
 only displays what it receives. The store is small (thousands of rows), so
 loading it per request is simple and fast enough; if it grows to hundreds of

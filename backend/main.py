@@ -132,7 +132,7 @@ def get_comparison(batch_id: str):
     if job is None and runs.empty:
         raise HTTPException(404, f"No comparison with batch id {batch_id!r}")
 
-    if job is None:  # started elsewhere (CLI, Streamlit) or before an API restart
+    if job is None:  # started elsewhere (CLI) or before an API restart
         state, total, elapsed, log = "done", len(runs), None, None
         request = serialize.request_from_runs(runs)
     else:

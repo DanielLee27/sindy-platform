@@ -23,7 +23,7 @@
   --bad: #e5534b;
   --bad-soft: rgba(229, 83, 75, 0.14);
 
-  /* model colours: same hues as the Streamlit app (dark-theme steps) */
+  /* model colours (dark-theme steps) */
   --model-0: #3987e5;
   --model-1: #e0a83a;
   --model-2: #22b07d;

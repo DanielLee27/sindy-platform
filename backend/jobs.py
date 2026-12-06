@@ -3,7 +3,7 @@ Comparison jobs: run the engine's CLI in a background process.
 
 Why a subprocess and not a function call inside the API: a PySR run takes
 minutes, and PySR's Julia runtime does not tolerate being called from the
-web server's worker threads. So, exactly like the Streamlit comparison page,
+web server's worker threads. So
 a job is `python -m engine.run_benchmark ... --batch-id <id>`. The CLI logs
 each finished run to the RunStore under that batch id, and the API reads the
 store to report progress and results. The API never re-implements the engine.
@@ -30,7 +30,7 @@ JOBS_DIR = ROOT / "results" / "jobs"
 
 def store_path():
     """The run store the API reads and writes. SINDY_RUNS_DB overrides it
-    (same variable as the Streamlit app, so tests never touch real results)."""
+    (so tests never touch real results)."""
     return Path(os.environ.get("SINDY_RUNS_DB") or ROOT / DEFAULT_PATH)
 
 

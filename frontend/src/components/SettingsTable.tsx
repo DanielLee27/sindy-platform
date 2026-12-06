@@ -3,8 +3,8 @@ import { fmtNum, settingLabel } from '../format'
 
 /**
  * One row per dataset setting, one column per model, for the selected score
- * (median over seeds, best in the row highlighted, as on the Streamlit
- * page). Clicking a row opens that dataset's full comparison below.
+ * (median over seeds, best in the row highlighted).
+ * Clicking a row opens that dataset's full comparison below.
  */
 export default function SettingsTable({ settings, metric, meta, models, colorOf, selected, onSelect }: {
   settings: SettingSummary[]

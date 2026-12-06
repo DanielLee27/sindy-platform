@@ -1,7 +1,7 @@
 """
 Demo dynamical systems with known ground truth.
 
-Each system is one DemoSystem entry in DEMO_SYSTEMS. Both the Streamlit app
+Each system is one DemoSystem entry in DEMO_SYSTEMS. Both the Explorer
 and the comparison engine (engine/benchmarks.py) read from this dict, so
 there is exactly one definition of what "Lorenz" etc. means.
 

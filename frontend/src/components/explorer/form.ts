@@ -24,7 +24,7 @@ export interface ExplorerForm {
 }
 
 /** The model's defaults, overridden by what the demo system suggests (e.g.
- *  degree 3 for Van der Pol), as on the Streamlit page. */
+ *  degree 3 for Van der Pol). */
 export function modelDefaults(opts: ExplorerOptions, model: string, system?: ExplorerSystem) {
   const spec = opts.models.find((m) => m.name === model)
   if (!spec) return {}

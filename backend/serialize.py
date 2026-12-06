@@ -2,7 +2,7 @@
 Turn engine output (pandas / numpy) into plain JSON-safe Python.
 
 The per-model summary is built with engine.harness.comparison_table, the
-same function the CLI and the Streamlit app use, so all three front ends
+same function the CLI uses, so both
 aggregate repeated seeds identically (median; stability as "k/n stable";
 interpretability as the most common category).
 """
