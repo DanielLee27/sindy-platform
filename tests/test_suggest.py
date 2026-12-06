@@ -149,3 +149,23 @@ def test_short_lorenz_keeps_cross_terms():
         assert s.diagnostics["margin_proxy"] > 2
     t, X, names, _ = _explorer("Lorenz")
     assert suggest_library(t, X, names).config["include_interaction"] is True
+
+
+def _suggest_zoo(system, noise):
+    from engine.zoo import make_zoo_dataset
+    d = make_zoo_dataset(system, noise=noise, n_samples=5000)
+    return suggest_library(d.t_train, d.X_train, d.var_names)
+
+
+@pytest.mark.parametrize("system,noise", [("FitzHugh-Nagumo", 0.01), ("Arneodo", 0.03),
+                                          ("Rayleigh", 0.05)])
+def test_sin_is_not_taken_as_a_stand_in_for_a_cubic_term(system, noise):
+    # cubic systems on a small range: sin(v) and v together imitate v^3
+    s = _suggest_zoo(system, noise)
+    assert s.config["library"] == "poly"
+    assert "stand-in" in next(c.reason for c in s.choices if c.setting == "library")
+
+
+@pytest.mark.parametrize("system", ["Adler", "Josephson junction"])
+def test_angles_that_wind_past_a_full_turn_get_trig(system):
+    assert _suggest_zoo(system, 0.0).config["library"] == "poly+trig"

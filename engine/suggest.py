@@ -20,9 +20,11 @@ whole thing takes well under a second on 5000 x 3 data):
                   DEGREE_TOL of the explainable part AND within FLOOR_FACTOR
                   of the floor. Degrees whose column-normalized
                   sigma_min is below SIGMA_MIN_FLOOR are refused.
-  3. trig         only if some variable spans less than a full turn (could be
-                  an angle) AND a poly+trig library is adequate and needs
-                  fewer active terms (or fits clearly better) than poly.
+  3. trig         only if a poly+trig library is adequate AND (it needs fewer
+                  active terms than poly, or fits clearly better, or no
+                  polynomial is adequate at all) AND its sparse model really
+                  uses a sin/cos term AND never keeps sin(v) next to v in
+                  one equation (that pair is a stand-in for v^3).
   4. interactions on, unless the same degree without cross terms is adequate.
   5. threshold    STLSQ along a lambda path; among supports whose
                   per-equation residual stays within ADEQ_REL of the dense
@@ -80,7 +82,11 @@ FLOOR_FACTOR = 1.5
 # accepted (otherwise "explainable" is ~0 and every degree looks different).
 ABS_TOL = 1e-4
 
-# Trig. A variable spanning more than a full turn is not treated as an angle.
+# Trig. sin/cos libraries are tried on every dataset. (Until 2026-12-06 only
+# when some variable spanned under a full turn, which skipped exactly the
+# angles that wind, e.g. Adler and the Josephson junction, where sin/cos is
+# easiest to tell from a polynomial.) Variables that stay within one turn are
+# still counted as a diagnostic (periodic_or_angle_vars).
 ANGLE_SPAN_MAX = 2 * math.pi
 # "Clearly better fit" for trig: it must remove this fraction of the
 # explainable residual left by poly at the chosen degree.
@@ -94,6 +100,12 @@ INTERACTION_SAME_FIT = 0.02
 # One harmonic only: sin(2 theta)/cos(2 theta) overlap strongly with theta^3
 # and broke recovery at 5% noise (comment above CANDIDATES).
 N_FREQUENCIES = 1
+# Stand-ins (docs/suggester_validation.md, "sin/cos stand-ins"): on noisy
+# polynomial data the fit cannot tell sin(v) from v - v^3/6, and a degree-1
+# poly+trig library has fewer columns than degree 3, so it kept fewer
+# spurious terms and won on term count. SINDy-suggested then gave wrong
+# equations on 63 of 69 zoo datasets where it chose sin/cos for a polynomial
+# system. A sparse model that keeps sin(v) AND v in one equation is refused.
 
 # Threshold selection. A sparse support is adequate when, for every equation,
 # its 1-R^2 is within ADEQ_REL (relative) or ABS_TOL (absolute) of the dense
@@ -334,6 +346,27 @@ def _choose_threshold(L):
     )
 
 
+def _trig_use(L, coef, var_names):
+    """
+    How a sparse model on a poly+trig library uses its sin/cos columns:
+    (variables whose sin/cos is kept, stand-ins). A stand-in is sin(v) kept
+    together with v itself in one equation, as (equation, variable). On a
+    limited range sin(v) = v - v^3/6 + ..., so that pair can imitate a cubic
+    term: c*v^3 = 6c*v - 6c*sin(v).
+    """
+    names = list(L.names)
+    used = [v for v in var_names
+            if any(n in names and coef[names.index(n)].any()
+                   for n in (f"sin(1 {v})", f"cos(1 {v})"))]
+    standins = []
+    for v in var_names:
+        sin = f"sin(1 {v})"
+        if sin in names and v in names:
+            both = (coef[names.index(sin)] != 0) & (coef[names.index(v)] != 0)
+            standins += [(var_names[k], v) for k in np.flatnonzero(both)]
+    return used, standins
+
+
 def _round_sig(x, sig=2):
     if x <= 0 or not math.isfinite(x):
         return x
@@ -418,7 +451,7 @@ def suggest_library(t, X, var_names=None) -> Suggestion:
     spans = X.max(axis=0) - X.min(axis=0)
     angle_like = [v for v, s in zip(var_names, spans) if s <= ANGLE_SPAN_MAX]
     poly = {g: get(g) for g in DEGREES}
-    trig = {g: get(g, trig=True) for g in DEGREES} if angle_like else {}
+    trig = {g: get(g, trig=True) for g in DEGREES}
 
     def ok_cond(L):
         return L.sigma_min >= SIGMA_MIN_FLOOR
@@ -480,51 +513,60 @@ def suggest_library(t, X, var_names=None) -> Suggestion:
     sp_poly = _choose_threshold(Lp)
     diag.update(poly_r2=float(1 - Lp.dense_unexpl.mean()),
                 poly_active_terms=sp_poly["n_active"])
-    if not angle_like:
-        reason = ("No variable stays within one full turn (2 pi), so none behaves like an "
-                  "angle; sin/cos columns would only add near-duplicates of polynomial "
-                  "terms.")
-        tev = {"spans": spans.tolist()}
-        diag["trig_gain"] = 0.0
+    good_trig = [g for g in DEGREES if adequate(trig[g]) and g <= degree]
+    tev = {"angle_like": angle_like, "spans": spans.tolist(), "poly_adequate": bool(good_poly)}
+    diag.update(trig_gain=0.0, trig_vars_used=0, trig_standins=0)
+    if not good_trig:
+        reason = ("Adding sin/cos columns does not let a lower-or-equal degree fit as well "
+                  "as the best library, so the extra columns are not justified.")
     else:
-        good_trig = [g for g in DEGREES if adequate(trig[g]) and g <= degree]
-        tev = {"angle_like": angle_like, "spans": spans.tolist()}
-        if not good_trig:
-            reason = (f"{', '.join(angle_like)} could be an angle (spans under 2 pi), but "
-                      "adding sin/cos does not let a lower-or-equal degree fit as well, so "
-                      "the extra columns are not justified.")
-            diag["trig_gain"] = 0.0
+        gt = good_trig[0]
+        Lt = trig[gt]
+        sp_trig = _choose_threshold(Lt)
+        fit_p = float(sp_poly["unexpl"].sum())
+        fit_t = float(sp_trig["unexpl"].sum())
+        # dense fits: independent of where each sparse threshold landed
+        gain = (excess(Lp) - excess(Lt)) / max(explainable, 1e-300)
+        used, standins = _trig_use(Lt, sp_trig["coef"], var_names)
+        diag.update(trig_gain=gain, trig_active_terms=sp_trig["n_active"],
+                    trig_vars_used=len(used), trig_standins=len(standins))
+        tev.update(trig_degree=gt, active_terms_poly=sp_poly["n_active"],
+                   active_terms_trig=sp_trig["n_active"],
+                   unexplained_poly=fit_p, unexplained_trig=fit_t, gain=gain,
+                   trig_vars_used=used, standins=standins)
+        simpler = (sp_trig["n_active"] < sp_poly["n_active"]
+                   and fit_t <= fit_p * (1 + TRIG_SAME_FIT) + ABS_TOL)
+        better = gain >= TRIG_MIN_GAIN and sp_trig["n_active"] <= sp_poly["n_active"]
+        # The polynomial's term count means nothing when no polynomial fits
+        # (Josephson junction: a 1-term poly model that explains nothing
+        # "beat" the exact 4-term sin model on term count).
+        poly_fails = not good_poly
+        counts = f"{sp_trig['n_active']} vs {sp_poly['n_active']} terms"
+        if not (simpler or better or poly_fails):
+            reason = (f"sin/cos columns neither reduce the number of terms ({counts}) nor "
+                      f"improve the fit meaningfully (gain {gain:.1%} of the explainable "
+                      f"residual, need {TRIG_MIN_GAIN:.0%}), so stay polynomial.")
+        elif not used:
+            reason = ("The sparse model on the poly + sin/cos library keeps no sin/cos term "
+                      "at all, so the extra columns do nothing: stay polynomial.")
+        elif standins:
+            eq, v = standins[0]
+            reason = (f"A poly + sin/cos library looks as good ({counts}), but its model "
+                      f"keeps sin({v}) together with {v} itself in the {eq} equation. On a "
+                      f"limited range sin({v}) is close to {v} - {v}^3/6, so that pair is a "
+                      "stand-in for a cubic term, not evidence of an angle: stay polynomial.")
         else:
-            gt = good_trig[0]
-            Lt = trig[gt]
-            sp_trig = _choose_threshold(Lt)
-            fit_p = float(sp_poly["unexpl"].sum())
-            fit_t = float(sp_trig["unexpl"].sum())
-            # dense fits: independent of where each sparse threshold landed
-            gain = (excess(Lp) - excess(Lt)) / max(explainable, 1e-300)
-            diag["trig_gain"] = gain
-            diag["trig_active_terms"] = sp_trig["n_active"]
-            tev.update(trig_degree=gt, active_terms_poly=sp_poly["n_active"],
-                       active_terms_trig=sp_trig["n_active"],
-                       unexplained_poly=fit_p, unexplained_trig=fit_t, gain=gain)
-            simpler = (sp_trig["n_active"] < sp_poly["n_active"]
-                       and fit_t <= fit_p * (1 + TRIG_SAME_FIT) + ABS_TOL)
-            better = gain >= TRIG_MIN_GAIN and sp_trig["n_active"] <= sp_poly["n_active"]
-            if simpler or better:
-                use_trig = True
-                why = (f"needs fewer terms ({sp_trig['n_active']} vs "
-                       f"{sp_poly['n_active']}) for the same fit" if simpler else
-                       f"removes {gain:.0%} of the explainable residual that poly leaves")
-                reason = (f"{', '.join(angle_like)} behaves like an angle (spans under 2 pi) "
-                          f"and degree {gt} poly + one sin/cos harmonic {why}. Only ONE "
-                          "harmonic: sin(2x)/cos(2x) overlap strongly with x^3 and broke "
-                          "recovery at 5% noise.")
-            else:
-                reason = (f"{', '.join(angle_like)} could be an angle, but sin/cos columns "
-                          f"neither reduce the number of terms ({sp_trig['n_active']} vs "
-                          f"{sp_poly['n_active']}) nor improve the fit meaningfully "
-                          f"(gain {gain:.1%} of the explainable residual, need "
-                          f"{TRIG_MIN_GAIN:.0%}), so stay polynomial.")
+            use_trig = True
+            why = (f"needs fewer terms ({sp_trig['n_active']} vs {sp_poly['n_active']}) "
+                   "for the same fit" if simpler else
+                   f"removes {gain:.0%} of the explainable residual that poly leaves"
+                   if better else
+                   "fits down to the noise floor, which no polynomial up to degree "
+                   f"{DEGREES[-1]} does")
+            reason = (f"{', '.join(used)} enters through sin/cos, like an angle: degree "
+                      f"{gt} poly + one sin/cos harmonic {why}. Only ONE harmonic: "
+                      "sin(2x)/cos(2x) overlap strongly with x^3 and broke recovery at 5% "
+                      "noise.")
     diag["periodic_or_angle_vars"] = len(angle_like)
     if use_trig:
         degree = tev["trig_degree"]

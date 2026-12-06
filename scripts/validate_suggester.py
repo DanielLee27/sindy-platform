@@ -197,15 +197,85 @@ short Lorenz. With 5000 samples every result is unchanged.
   Rossler makes about one orbit and z stays near 0 (range ~0.1), so the z
   equation is not identifiable from these data. The suggester warns ("only ~1
   oscillation", and on noisy data "no sparse model fits as well as the full
-  library"), but its configuration is not meaningful: on the 5%-noise data it
-  picks poly+trig degree 1 with lambda 170-200 (huge coefficients on the
-  almost-constant z columns). Treat its output as "not enough data", not as a
-  recommendation.
+  library"), but its configuration is not meaningful. Until 2026-12-06 it
+  picked poly+trig degree 1 with lambda 170-200 on the 5%-noise data (huge
+  coefficients on the almost-constant z columns); the stand-in rule below now
+  keeps it polynomial (degree 2, no cross terms), which is still wrong. Treat
+  its output as "not enough data", not as a recommendation.
 - **Pendulum, n=1000, 5% noise** (0.82 vs 0.49/0.46): better than either fixed
   config, but on two seeds lambda lands above the 0.2 damping term and drops it.
 
 The noise estimate never exceeded 10% in this grid, so the weak-form warning
 never fired here; it is covered by tests at 20% noise.
+
+## sin/cos stand-ins (2026-12-06; not regenerated)
+
+Found on the zoo (61 systems, 1098 datasets; `engine/zoo.py`), not on the
+five systems above. Before the fix the suggester chose poly + sin/cos on 105
+datasets. On the 36 from systems that really have a sine (Pendulum, Thomas)
+SINDy-suggested was never wrong. On the other 69, all polynomial systems, it
+gave wrong equations (coefficient error of 1 or more) on 63.
+
+- **Cause.** On a limited range sin(v) is close to v - v^3/6, so
+  c*v^3 = 6c*v - 6c*sin(v): a degree-1 library plus sin/cos can imitate a
+  cubic term. Under noise the held-out fit cannot tell the two apart (noisy
+  FitzHugh-Nagumo: residual 0.600 for degree 3, 0.600 for degree 1 + sin/cos),
+  so the choice fell to the term count, and the smaller library (7 columns per
+  equation against 10) keeps fewer spurious terms. The imitation needs large
+  opposite coefficients on v and sin(v), which is what makes the coefficient
+  error 2.5 and more.
+- **Fix 1: refuse stand-ins.** If the sparse model on the poly + sin/cos
+  library keeps sin(v) together with v itself in one equation, stay
+  polynomial. A model that keeps no sin/cos term at all is refused too. No
+  cut-off was tuned: the rule comes from the mechanism.
+- **Fix 2: angles that wind.** sin/cos was only tried when some variable
+  spanned under a full turn. That skipped the angles that keep turning (Adler,
+  Josephson junction), where a polynomial fails outright. sin/cos is now
+  tried on every dataset.
+- **Fix 3: a polynomial that explains nothing.** sin/cos was refused when it
+  needed more terms than the polynomial model, even when that model was
+  empty (clean Josephson junction: 1 polynomial term explaining nothing
+  against the exact 4-term sine model). When no polynomial degree is
+  adequate and a sin/cos library is, sin/cos is taken.
+
+Result, every method refitted on the whole zoo (`results/training/runs.jsonl`
+before and after):
+
+| | before | after |
+|---|---|---|
+| datasets where sin/cos is chosen | 105 | 53 |
+| of those, polynomial systems | 69 | 2 |
+| SINDy-suggested wrong on those 69 datasets | 63 | 20 |
+| SINDy-suggested wrong, all 1098 datasets | 200 (18.2%) | 153 (13.9%) |
+| ... 40 systems, 720 datasets (hash of the name, sha1 mod 5 < 3) | 105 (14.6%) | 74 (10.3%) |
+| ... the other 21 systems, 378 datasets | 95 (25.1%) | 79 (20.9%) |
+| Adler (winds): sin/cos chosen / wrong, of 18 | 0 / 5 | 14 / 0 |
+| Pendulum: sin/cos chosen / wrong, of 18 | 18 / 0 | 17 / 1 |
+| Thomas: sin/cos chosen / wrong, of 18 | 18 / 0 | 18 / 0 |
+
+What this does not show:
+- The two halves are reported for comparison with earlier notes, but the
+  rule was written after looking at all 61 systems, so neither half is a
+  blind test. The blind test is `docs/holdout_validation.md`.
+- 20 of the 69 are still wrong with a polynomial library: the stand-in was
+  one failure on top of others (Hindmarsh-Rose and the 4-species competition
+  model fail for every method).
+- **Cost.** One Pendulum dataset (10% noise, 5000 samples, seed 1) keeps a
+  spurious theta next to sin(theta), is read as a stand-in and goes wrong
+  (error 0.04 -> 1.34). A system that truly has sin(v) and v in one equation
+  (a pendulum on a torsion spring) will be refused the same way.
+- The Josephson junction is fixed only on clean data (error 0.85 -> 0.0001).
+  With noise it is as bad as before (errors 0.85-1.0): its angle winds over
+  hundreds of radians, the benchmark's noise is relative to that spread, and
+  sin(p) is lost.
+- The suggestion takes longer: 4 more libraries are fitted (median
+  suggestion + fit 0.18 s -> 0.27 s in the training runs).
+- A new, rare false positive. With sin/cos tried on every dataset, a noisy
+  polynomial dataset now and then gets a library whose model keeps one
+  sin/cos term and shows no stand-in pattern: Lu and Shimizu-Morioka in the
+  zoo (1 dataset each), short Lorenz at 5% noise above (seed 1), the T system
+  in the held-out set (1 dataset). Only the Shimizu-Morioka one gives wrong
+  equations, and it did before.
 """
 
 
