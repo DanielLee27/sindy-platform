@@ -4,6 +4,9 @@ systems it never saw, save the final model and write a report.
 
     .venv/Scripts/python scripts/train_recommender.py
 -> docs/learned_recommender.md, results/training/classifier.joblib
+
+Retraining drops the held-out scores stored with the model; run
+scripts/validate_holdout.py afterwards to put them back.
 """
 import sys
 from pathlib import Path
@@ -33,6 +36,19 @@ def md(df, floatfmt=".3f", index=True):
 
 
 DESIGN_NOTES = """\
+## Changes since the design notes (2026-12-06)
+
+The tables above come from training data rebuilt on 2026-12-06, after the
+suggester stopped taking sin/cos as a stand-in for cubic terms
+(docs/suggester_validation.md, "sin/cos stand-ins"). That changed
+SINDy-suggested's results, every dataset's suggester measurements (the
+classifier's sg_ features) and through them the rules' points. The two
+sections below were written before it, on the old data: their numbers (for
+example rules 8.7% and hybrid 8.8% wrong equations) no longer match the
+tables. The hybrid was still chosen on these same systems, so its edge here
+is optimistic; docs/holdout_validation.md scores everything on 16 systems
+that none of it was built on.
+
 ## How the hybrid was chosen (design notes, 2026-12-05; not regenerated)
 
 Explored on the out-of-system results of the first 61-system run (59 systems
@@ -106,12 +122,8 @@ def main():
     vs = learned.compare_to_hybrid(raw, scored)
     dis = learned.disagreements(raw, scored)
     # the scores travel with the model, so the Explorer quotes the right numbers
-    keep = ["picks the winner", "picks a contender", "capped extra coef error", "wrong equations"]
-    evaluation = {"strategies": {r["strategy"]: {k: r[k] for k in keep}
-                                 for _, r in table.iterrows()},
-                  "hybrid": learned.HYBRID, "hybrid_vs": vs.to_dict("records"),
-                  "n_systems": int(rows["system"].nunique()), "n_datasets": int(len(rows))}
-    bundle = learned.fit_final(lab, MODEL, evaluation=evaluation)
+    bundle = learned.fit_final(lab, MODEL,
+                               evaluation=learned.evaluation_summary(table, vs, rows))
     imp = learned.importances(bundle).head(12)
 
     out = ["# Learned recommender: first results", "",

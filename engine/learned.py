@@ -95,6 +95,16 @@ def leave_one_system_out(labels, make=make_classifier, proba=False):
     return (pred, P) if proba else pred
 
 
+def bundle_predictions(rows, bundle):
+    """A trained bundle's pick and class probabilities for every row. Used for
+    systems the bundle was not trained on (scripts/validate_holdout.py)."""
+    cols = bundle["features"]
+    with _quiet():
+        p = bundle["model"].predict_proba(feature_matrix(rows.reindex(columns=cols), cols))
+    P = pd.DataFrame(p, index=rows.index, columns=[str(c) for c in bundle["model"].classes_])
+    return P.idxmax(axis=1).to_numpy(dtype=object), P
+
+
 def rules_points_from_features(features):
     """
     The rules recommender's points per trained method, recomputed from one
@@ -175,16 +185,19 @@ def pick_errors(raw, rows, picks):
     return np.where(np.isnan(err), CAP, err)
 
 
-def evaluate(raw, labels, rescore=True):
+def evaluate(raw, labels, rescore=True, bundle=None):
     """Score classifier (out-of-system), rules, the hybrid and fixed baselines
     on the same rows. Returns (table, rows with each strategy's pick).
     rescore: score the rules as they are NOW (rescore_rules), not as they
-    were when the training data were built."""
+    were when the training data were built.
+    bundle: a classifier trained on OTHER systems; its picks are scored
+    instead of leave-one-system-out ones (held-out validation)."""
     from engine.hybrid import CAP, TOP_K, capped_extra
     rows = training_rows(labels)
     if rescore:
         rows = rescore_rules(rows)
-    clf_pick, proba = leave_one_system_out(rows, proba=True)
+    clf_pick, proba = (leave_one_system_out(rows, proba=True) if bundle is None
+                       else bundle_predictions(rows, bundle))
     hyb = hybrid_picks(rows, proba)
     strategies = {
         "classifier (unseen systems)": clf_pick,
@@ -217,6 +230,16 @@ def evaluate(raw, labels, rescore=True):
     rows = rows.assign(classifier_pick=clf_pick, classifier_confidence=proba.max(axis=1).to_numpy(),
                        hybrid_pick=hyb)
     return pd.DataFrame(table), rows
+
+
+def evaluation_summary(table, vs, rows):
+    """The scores that travel with the saved model (bundle["evaluation"] from
+    the zoo, bundle["holdout"] from the held-out systems), so whatever shows
+    the model's advice quotes the numbers of the model in use."""
+    keep = ["picks the winner", "picks a contender", "capped extra coef error", "wrong equations"]
+    return {"strategies": {r["strategy"]: {k: r[k] for k in keep} for _, r in table.iterrows()},
+            "hybrid": HYBRID, "hybrid_vs": vs.to_dict("records"),
+            "n_systems": int(rows["system"].nunique()), "n_datasets": int(len(rows))}
 
 
 def compare_to_hybrid(raw, rows, n=2000):

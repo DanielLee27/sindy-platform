@@ -11,10 +11,12 @@ const VERDICT_CLASS: Record<MethodPick['verdict'], string> = {
 
 const pct = (p: number) => `${Math.round(p * 100)}%`
 
-/** "Learned from … On systems it had never seen …": the out-of-system scores
- * stored with the model, so the numbers always match the model in use. */
+/** "Learned from … Checked on …": the test scores stored with the model, so
+ * the numbers always match the model in use. The held-out systems are
+ * quoted when the model has them: the hybrid was chosen on the training
+ * systems, so its leave-one-system-out scores there flatter it. */
 function LearnedFootnote({ learned }: { learned: Extract<LearnedAdvice, { available: true }> }) {
-  const ev = learned.evaluation
+  const ev = learned.holdout ?? learned.evaluation
   if (!ev) return null
   const s = ev.strategies
   const hyb = s[ev.hybrid], rules = s['rules recommender'], clf = s['classifier (unseen systems)']
@@ -24,8 +26,10 @@ function LearnedFootnote({ learned }: { learned: Extract<LearnedAdvice, { availa
   const hitsMore = hyb['picks the winner'] > rules['picks the winner'] + 0.05
   return (
     <p className="faint table-note">
-      Learned model: a random forest trained on {ev.n_datasets} datasets from {ev.n_systems} known
-      systems. Tested on systems it had never seen, following the hybrid gave wrong equations{' '}
+      Learned model: a random forest trained on {learned.n_datasets} datasets from {learned.n_systems} known
+      systems. {learned.holdout
+        ? `Checked on ${ev.n_systems} further systems that nothing here was built on (${ev.n_datasets} datasets)`
+        : 'Tested on systems it had never seen'}, following the hybrid gave wrong equations{' '}
       {pct(hyb['wrong equations'])} of the time (the rules alone {pct(rules['wrong equations'])}
       {clf && <>, the learned model alone {pct(clf['wrong equations'])}</>}).{' '}
       {safer

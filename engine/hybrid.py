@@ -69,7 +69,7 @@ def advise(t, X, var_names, rec, bundle):
     base = {"available": True, "probabilities": probs, "classifier_pick": clf,
             "confidence": out["confidence"], "rules_top": rules_top, "shortlist": short,
             "n_datasets": bundle.get("n_datasets"), "n_systems": bundle.get("n_systems"),
-            "evaluation": bundle.get("evaluation")}
+            "evaluation": bundle.get("evaluation"), "holdout": bundle.get("holdout")}
     if any(p.verdict == "not enough data" for p in rec.picks):
         return {**base, "hybrid_pick": None,
                 "note": "Not enough data for any recommendation (see the rules' summary); "

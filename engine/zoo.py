@@ -418,13 +418,22 @@ _add("Logistic", "x",
      "1D sigmoid growth to carrying capacity")
 
 
+def get_system(name):
+    """A zoo system, or one of the held-out systems (engine/holdout.py)."""
+    if name in ZOO:
+        return ZOO[name]
+    from engine.holdout import HOLDOUT
+    return HOLDOUT[name]
+
+
 def make_zoo_dataset(name, noise=0.0, n_samples=None, dt=None, seed=0,
                      train_frac=0.8, x0=None):
     """
     One Dataset (same class as engine.benchmarks.make_dataset) from a zoo
-    system. Noise is RELATIVE to each variable's std, as in the benchmark.
+    (or held-out) system. Noise is RELATIVE to each variable's std, as in the
+    benchmark.
     """
-    s = ZOO[name]
+    s = get_system(name)
     n = n_samples or s.n_samples
     dt = dt or s.dt
     with contextlib.redirect_stdout(io.StringIO()):

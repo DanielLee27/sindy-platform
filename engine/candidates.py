@@ -229,7 +229,8 @@ class SuggestedSindyCandidate(Candidate):
     Unlike the fixed configs above, its settings change per dataset; the
     chosen settings and their reasons are in FittedModel.extra["suggestion"].
     The suggester's cut-offs were tuned on the five demo systems, so its
-    scores there are in-sample (docs/suggester_validation.md).
+    scores there are in-sample (docs/suggester_validation.md); for systems
+    it was not built on see docs/holdout_validation.md.
     Cost: the suggestion takes ~0.2-1 s, then one SINDy fit.
     """
     family = "SINDy"

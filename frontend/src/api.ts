@@ -104,6 +104,10 @@ export interface Comparison {
   elapsed_seconds: number | null
   eta_seconds: number | null
   request: ComparisonRequest | null
+  /** 'csv': the user's own data, so no true equations and no truth-based scores */
+  source: 'benchmark' | 'csv'
+  /** variable names of an uploaded CSV (null for benchmark systems) */
+  var_names: string[] | null
   git_commit: string | null
   log_tail: string | null
   runs: Run[]
@@ -159,6 +163,8 @@ export const api = {
     request<Omit<StartResponse, 'batch_id'>>('/comparisons/plan', { method: 'POST', body: JSON.stringify(body) }),
   startComparison: (body: ComparisonRequest) =>
     request<StartResponse>('/comparisons', { method: 'POST', body: JSON.stringify(body) }),
+  startCsvComparison: (body: { csv: string; name: string; time_column: string | null; dt: number; models: string[] }) =>
+    request<StartResponse>('/comparisons/csv', { method: 'POST', body: JSON.stringify(body) }),
   getComparison: (batchId: string) => request<Comparison>(`/comparisons/${batchId}`),
   cancelComparison: (batchId: string) =>
     request<{ cancelled: boolean }>(`/comparisons/${batchId}`, { method: 'DELETE' }),
@@ -425,12 +431,17 @@ export type LearnedAdvice =
       hybrid_pick: string | null             // null when the rules say there is not enough data
       n_datasets: number | null
       n_systems: number | null
-      evaluation: {
-        strategies: Record<string, StrategyScores>
-        hybrid: string
-        // hybrid minus each other strategy, 95% interval from resampling systems
-        hybrid_vs: { 'hybrid vs': string; score: string; difference: number; '95% interval': string; 'shown?': string }[]
-        n_systems: number
-        n_datasets: number
-      } | null
+      /** leave-one-system-out scores on the training systems */
+      evaluation: LearnedEvaluation | null
+      /** the same scores on systems nothing was built on (scripts/validate_holdout.py) */
+      holdout: LearnedEvaluation | null
     }
+
+export interface LearnedEvaluation {
+  strategies: Record<string, StrategyScores>
+  hybrid: string
+  // hybrid minus each other strategy, 95% interval from resampling systems
+  hybrid_vs: { 'hybrid vs': string; score: string; difference: number; '95% interval': string; 'shown?': string }[]
+  n_systems: number
+  n_datasets: number
+}

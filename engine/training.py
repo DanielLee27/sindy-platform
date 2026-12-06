@@ -98,10 +98,10 @@ def fit_one(candidate, d):
 def run_dataset(system, noise, n_samples, seed, models=DEFAULT_MODELS):
     """Generate one dataset, fit every model, return one record per model."""
     from engine.candidates import CANDIDATES
-    from engine.zoo import ZOO, make_zoo_dataset
+    from engine.zoo import get_system, make_zoo_dataset
 
     d = make_zoo_dataset(system, noise=noise, n_samples=n_samples, seed=seed)
-    z = ZOO[system]
+    z = get_system(system)
     base = {"dataset_id": d.dataset_id, "system": system, "noise": noise,
             "n_samples": n_samples, "seed": seed, "n_vars": len(d.var_names),
             "kind": z.kind, "true_max_degree": z.max_degree, "true_has_trig": z.has_trig}

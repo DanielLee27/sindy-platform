@@ -1,6 +1,6 @@
 # Learned recommender: first results
 
-61 systems, 1098 datasets, 929 with a usable winner (169 where no method found the equations were left out).
+61 systems, 1098 datasets, 928 with a usable winner (170 where no method found the equations were left out).
 
 Win rule (engine/labels.py): smallest coefficient error; a method within max(0.02, 10% of best) that is 2x and 0.5 s faster takes the win.
 
@@ -8,22 +8,22 @@ Win rule (engine/labels.py): smallest coefficient error; a method within max(0.0
 
 | winner | count |
 |---|---|
-| SINDy-weak | 537 |
-| SINDy-suggested | 247 |
-| SINDy-poly | 83 |
+| SINDy-weak | 522 |
+| SINDy-suggested | 254 |
+| SINDy-poly | 96 |
 | SINDy-poly+trig | 37 |
-| SINDy-ensemble | 25 |
+| SINDy-ensemble | 19 |
 
 ## Classifier vs rules vs hybrid (classifier scored on systems it never saw)
 
 | strategy | picks the winner | picks a contender | median extra coef error | mean extra coef error | worst extra coef error | capped extra coef error | wrong equations | mean extra seconds |
 |---|---|---|---|---|---|---|---|---|
-| classifier (unseen systems) | 0.615 | 0.773 | 0.000 | 1.161 | 171.080 | 0.146 | 0.112 | -0.003 |
-| rules recommender | 0.332 | 0.770 | 0.001 | 0.546 | 104.009 | 0.114 | 0.087 | -0.034 |
-| hybrid: classifier within rules' top 3 | 0.614 | 0.804 | 0.000 | 0.501 | 104.009 | 0.118 | 0.088 | 0.005 |
-| always SINDy-poly | 0.089 | 0.489 | 0.022 | 1.147 | 32.391 | 0.304 | 0.231 | -0.265 |
-| always SINDy-weak | 0.578 | 0.703 | 0.000 | 0.885 | 81.726 | 0.187 | 0.153 | 0.084 |
-| always SINDy-suggested | 0.266 | 0.717 | 0.002 | 0.877 | 171.080 | 0.127 | 0.088 | -0.054 |
+| classifier (unseen systems) | 0.653 | 0.829 | 0.000 | 0.535 | 106.453 | 0.082 | 0.044 | -0.002 |
+| rules recommender | 0.337 | 0.790 | 0.001 | 0.318 | 106.453 | 0.084 | 0.054 | 0.017 |
+| hybrid: classifier within rules' top 3 | 0.647 | 0.855 | 0.000 | 0.217 | 106.453 | 0.063 | 0.028 | 0.004 |
+| always SINDy-poly | 0.103 | 0.481 | 0.026 | 1.147 | 32.391 | 0.304 | 0.231 | -0.305 |
+| always SINDy-weak | 0.562 | 0.693 | 0.000 | 0.885 | 81.726 | 0.187 | 0.152 | 0.110 |
+| always SINDy-suggested | 0.274 | 0.741 | 0.002 | 0.259 | 106.453 | 0.085 | 0.038 | 0.004 |
 
 *Capped extra coef error* counts any coefficient error above 1 as 1 (an empty model scores exactly 1, so beyond that the equations are no better than none); *wrong equations* is the share of picks with error of 1 or more. The uncapped mean is decided by a few blow-ups (errors of 100+).
 
@@ -33,12 +33,25 @@ Negative = hybrid better. Intervals resample whole systems; one that spans 0 is 
 
 | hybrid vs | score | difference | 95% interval | shown? |
 |---|---|---|---|---|
-| rules recommender | capped extra coef error | 0.004 | [-0.029, +0.039] | no (spans 0) |
-| rules recommender | wrong equations | 0.001 | [-0.029, +0.034] | no (spans 0) |
-| classifier (unseen systems) | capped extra coef error | -0.028 | [-0.058, -0.005] | yes |
-| classifier (unseen systems) | wrong equations | -0.024 | [-0.054, -0.001] | yes |
-| always SINDy-suggested | capped extra coef error | -0.009 | [-0.057, +0.042] | no (spans 0) |
-| always SINDy-suggested | wrong equations | 0.000 | [-0.046, +0.051] | no (spans 0) |
+| rules recommender | capped extra coef error | -0.022 | [-0.044, +0.002] | no (spans 0) |
+| rules recommender | wrong equations | -0.026 | [-0.046, -0.006] | yes |
+| classifier (unseen systems) | capped extra coef error | -0.020 | [-0.043, -0.002] | yes |
+| classifier (unseen systems) | wrong equations | -0.016 | [-0.040, -0.001] | yes |
+| always SINDy-suggested | capped extra coef error | -0.022 | [-0.053, +0.005] | no (spans 0) |
+| always SINDy-suggested | wrong equations | -0.010 | [-0.036, +0.013] | no (spans 0) |
+
+## Changes since the design notes (2026-12-06)
+
+The tables above come from training data rebuilt on 2026-12-06, after the
+suggester stopped taking sin/cos as a stand-in for cubic terms
+(docs/suggester_validation.md, "sin/cos stand-ins"). That changed
+SINDy-suggested's results, every dataset's suggester measurements (the
+classifier's sg_ features) and through them the rules' points. The two
+sections below were written before it, on the old data: their numbers (for
+example rules 8.7% and hybrid 8.8% wrong equations) no longer match the
+tables. The hybrid was still chosen on these same systems, so its edge here
+is optimistic; docs/holdout_validation.md scores everything on 16 systems
+that none of it was built on.
 
 ## How the hybrid was chosen (design notes, 2026-12-05; not regenerated)
 
@@ -107,36 +120,36 @@ by a hash of their name: 36 design systems (548 datasets) to choose the rule,
 
 | better | count |
 |---|---|
-| tie | 387 |
-| classifier | 122 |
-| rules | 120 |
+| tie | 399 |
+| classifier | 132 |
+| rules | 94 |
 
 | system | noise | n_samples | seed | winner | classifier_pick | rules_top | classifier_extra_error | rules_extra_error | better |
 |---|---|---|---|---|---|---|---|---|---|
-| Adler | 0.100 | 1000 | 0 | SINDy-poly+trig | SINDy-suggested | SINDy-weak | 0.723 | 0.990 | classifier |
-| Aizawa | 0.010 | 1000 | 0 | SINDy-poly | SINDy-poly | SINDy-suggested | 0.000 | 0.150 | classifier |
-| Aizawa | 0.010 | 1000 | 1 | SINDy-poly | SINDy-poly | SINDy-suggested | 0.000 | 0.150 | classifier |
-| Aizawa | 0.010 | 5000 | 0 | SINDy-ensemble | SINDy-weak | SINDy-suggested | 0.002 | 0.148 | classifier |
-| Aizawa | 0.010 | 5000 | 1 | SINDy-ensemble | SINDy-weak | SINDy-suggested | 0.002 | 0.147 | classifier |
-| Aizawa | 0.030 | 5000 | 0 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.000 | 0.146 | classifier |
+| Adler | 0.050 | 1000 | 0 | SINDy-poly+trig | SINDy-suggested | SINDy-weak | 0.005 | 0.695 | classifier |
+| Adler | 0.050 | 1000 | 1 | SINDy-poly+trig | SINDy-suggested | SINDy-weak | 0.026 | 0.713 | classifier |
+| Adler | 0.050 | 5000 | 0 | SINDy-poly+trig | SINDy-suggested | SINDy-weak | 0.154 | 0.433 | classifier |
+| Adler | 0.100 | 1000 | 1 | SINDy-poly+trig | SINDy-suggested | SINDy-weak | 0.082 | 0.702 | classifier |
+| Aizawa | 0.000 | 1000 | 0 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.000 | 1.820 | classifier |
+| Aizawa | 0.010 | 1000 | 0 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.001 | 0.150 | classifier |
+| Aizawa | 0.010 | 1000 | 1 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.002 | 0.150 | classifier |
+| Aizawa | 0.010 | 5000 | 0 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.001 | 0.147 | classifier |
+| Aizawa | 0.010 | 5000 | 1 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.001 | 0.146 | classifier |
 | Aizawa | 0.030 | 5000 | 1 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.000 | 0.145 | classifier |
-| Aizawa | 0.100 | 1000 | 0 | SINDy-suggested | SINDy-suggested | SINDy-weak | 0.000 | 0.787 | classifier |
-| Aizawa | 0.100 | 1000 | 1 | SINDy-suggested | SINDy-suggested | SINDy-weak | 0.000 | 0.283 | classifier |
-| Aizawa | 0.050 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.144 | classifier |
+| Aizawa | 0.030 | 5000 | 0 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.000 | 0.146 | classifier |
 | Aizawa | 0.050 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.142 | classifier |
-| Aizawa | 0.100 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.133 | classifier |
+| Aizawa | 0.050 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.144 | classifier |
 | Aizawa | 0.100 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.130 | classifier |
-| Arneodo | 0.010 | 1000 | 1 | SINDy-poly | SINDy-weak | SINDy-suggested | 0.002 | 2.865 | classifier |
-| Arneodo | 0.010 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 2.513 | classifier |
-| Arneodo | 0.010 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 2.511 | classifier |
-| Arneodo | 0.030 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 2.494 | classifier |
-| Arneodo | 0.030 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 2.489 | classifier |
-| Arneodo | 0.050 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 2.451 | classifier |
+| Aizawa | 0.100 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.133 | classifier |
+| Arneodo | 0.010 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.550 | classifier |
+| Arneodo | 0.010 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.552 | classifier |
+| Arneodo | 0.030 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.540 | classifier |
+| Arneodo | 0.030 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.546 | classifier |
+| Arneodo | 0.050 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.547 | classifier |
 | Arneodo | 0.100 | 1000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.723 | classifier |
-| Arneodo | 0.100 | 1000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.718 | classifier |
+| Arneodo | 0.100 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.682 | classifier |
 | Burke-Shaw | 0.050 | 1000 | 1 | SINDy-suggested | SINDy-suggested | SINDy-weak | 0.000 | 2.021 | classifier |
 | Burke-Shaw | 0.100 | 1000 | 0 | SINDy-suggested | SINDy-suggested | SINDy-weak | 0.000 | 4.944 | classifier |
-| Chen | 0.030 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.033 | classifier |
 | Chen | 0.030 | 5000 | 1 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.029 | classifier |
 | Chen | 0.050 | 1000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.224 | classifier |
 | Chen-Lee | 0.030 | 5000 | 0 | SINDy-weak | SINDy-weak | SINDy-suggested | 0.000 | 0.139 | classifier |
@@ -158,15 +171,15 @@ by a hash of their name: 36 design systems (548 datasets) to choose the rule,
 
 | index | 0 |
 |---|---|
-| sg_explainable_unexpl | 0.032 |
-| f_scale_ratio | 0.032 |
-| sg_column_norm_ratio | 0.030 |
-| sg_scale_ratio | 0.029 |
-| sg_plateau_hi | 0.027 |
-| sg_min_kept_coef | 0.027 |
-| f_std_min | 0.026 |
+| sg_trig | 0.035 |
+| sg_degree | 0.032 |
+| sg_sigma_min_poly2+trig | 0.028 |
+| sg_use_trig | 0.026 |
+| sg_min_kept_coef | 0.026 |
+| sg_plateau_hi | 0.026 |
 | f_std_max | 0.025 |
-| f_n_periods | 0.024 |
-| sg_threshold | 0.023 |
-| sg_poly_r2 | 0.022 |
-| sg_cond_raw | 0.022 |
+| sg_column_norm_ratio | 0.024 |
+| sg_trig_gain | 0.023 |
+| f_scale_ratio | 0.023 |
+| sg_sigma_min_poly3+trig | 0.022 |
+| f_n_periods | 0.022 |
